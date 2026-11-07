@@ -419,7 +419,7 @@ function themed(pal, list) {
     if (WOODY.includes(it.type)) it.color = pal.woods?.[it.type] || pal.wood; // woods: a slightly different tone per kind of piece
     else if (it.type === 'armchair') { it.color = pal.fabric; it.color2 = pal.wood2 || pal.wood; }
     else if (it.type === 'rug') it.color = rugs++ ? pal.rug2 : pal.rug1;
-    else if (it.type === 'bed') it.color2 = pal.bedding;
+    else if (it.type === 'bed' && !it.bedding) it.color2 = pal.bedding; // picked bedding keeps its print
     else if (it.type === 'lamp') it.color = pal.shade;
     else if (it.type === 'curtain_div') it.color = pal.curtain;
     else if (it.type === 'desk_trestle') { it.color = pal.top || pal.wood; it.color2 = pal.legs || '#6B4428'; }
@@ -639,7 +639,8 @@ const A_VARIANTS = {
 };
 // the wardrobe + chest picked to buy, as real products on attempt 3 without the open shelf
 const PROD = new Map(Object.values(globalThis.window?.PRODUCTS || {}).flat().map(p => [p.id, p]));
-const buy = (it, id, y) => { const p = PROD.get(id); if (p) applyProduct(it, p); it.y = y; return it; };
+const own = (it, id) => { const p = PROD.get(id); return p ? applyProduct(it, p) : it; };
+const buy = (it, id, y) => { own(it, id); it.y = y; return it; };
 const SMALL_PLANT = (x, y, z) => P('plant', x, y, 0, { name: 'Small plant', w: 28, d: 28, h: 40, z, potc: '#E9E2D2' });
 function W_PICK(wardrobe, wy, chest, cy) {
   const w = buy(P('wardrobe', 327, 0, 90), wardrobe, wy), b = aabb(w);
@@ -648,14 +649,13 @@ function W_PICK(wardrobe, wy, chest, cy) {
     P('lamp', 19, 299, 0, { name: 'Table lamp', w: 22, d: 22, h: 42, z: 75 }),
     P('desk_wood', 323.5, 70, 90), P('lamp', 338, 121, 0, { name: 'Table lamp', w: 22, d: 22, h: 42, z: 75 }),
     w, SMALL_PLANT(w.x, b.y0 + 16, w.h), SMALL_PLANT(w.x, b.y1 - 16, w.h), buy(P('dresser', 332, 0, 90), chest, cy),
-    P('kallax', 73.5, 362, 0), ...A_BED(),
-    P('tv', 353, 469, 90, { z: 110 }), P('armchair', 304.5, 492, 135), P('coffee', 231, 523, 0, { name: 'Chess table', w: 55, d: 55, chess: true }),
-    P('lamp', 341, 550), P('rug', 242, 473, 0, { w: 178, d: 117 }),
+    own(P('kallax', 73.5, 362, 0), 'ikea-18'), ...A_BED().map(i => i.type === 'bed' && PROD.has('ikea-319') ? Object.assign(i, { bedding: 'ikea-319', color2: PROD.get('ikea-319').color }) : i),
+    P('tv', 353, 469, 90, { z: 110 }), own(P('armchair', 304.5, 490, 135), 'jysk-110'), P('coffee', 231, 523, 0, { name: 'Chess table', w: 55, d: 55, chess: true }),
+    P('lamp', 341, 550), P('rug', 242, 473, 0, { w: 178, d: 117 }), own(P('curtains', CURTAIN.x, ROOM.d, 0, { style: 'linen' }), 'ikea-310'),
   ];
 }
 const PICKS = {
   'W1 · VILHATTEN + ANKARUDDEN (IKEA)': W_PICK('ikea-306', 298, 'ikea-307', 387),
-  'W2 · Kaspian wardrobe + chest (BRW)': W_PICK('brw-308', 277, 'brw-309', 374.5),
 };
 const PRESETS = { ...BASE, ...A_VARIANTS, ...ZONED, ...GEMINI_VARIANTS, ...NEAR_DOOR, ...PICKS };
 
@@ -1373,7 +1373,8 @@ function finishes(it) {
 }
 function setColor(k, hex) {
   const it = items.find(i => i.id === selId); if (!it) return;
-  it[k] = hex; edited(); renderAll();
+  it[k] = hex; if (it.type === 'bed' && k === 'color2') delete it.bedding;
+  edited(); renderAll();
 }
 // ---------- real products (products.js): each piece is either its generic form or one of these ----------
 const CATALOG = window.PRODUCTS || {};
@@ -1381,30 +1382,47 @@ const BY_ID = new Map(Object.values(CATALOG).flat().map(p => [p.id, p]));
 const KC = (n) => n == null ? 'price?' : n.toLocaleString('cs-CZ') + ' Kč';
 const dims = (o) => `${o.w}×${o.d}×${o.h}`;
 function pick(it, p) { applyProduct(it, p); edited(); renderEditor(); renderAll(); }
-function addProducts(box, it) {
-  const list = CATALOG[catOf(it)]; if (!list?.length) return;
+function productList(label, list, on, generic, onPick) {
   const wrap = document.createElement('div'); wrap.className = 'prods';
-  wrap.innerHTML = `<span class="sw-label">Model · generic or ${list.length} real ones</span>`;
+  wrap.innerHTML = `<span class="sw-label">${label} · generic or ${list.length} real ones</span>`;
   for (const p of [null, ...list]) {
-    const b = document.createElement('button'); b.className = 'prod' + ((p?.id) === it.pick ? ' on' : '');
+    const b = document.createElement('button'); b.className = 'prod' + ((p?.id) === on ? ' on' : '');
     b.innerHTML = (p ? '<img alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="gen">generic</span>') + '<span><b></b><span class="ro"></span></span>';
-    b.querySelector('b').textContent = p ? p.name : 'Generic ' + T[it.type].name.toLowerCase();
-    b.querySelector('.ro').textContent = p ? `${p.shop} · ${KC(p.price)} · ${dims({ ...(it.base || it), ...p })}` : `placeholder · ${dims(it.base || it)}`;
+    b.querySelector('b').textContent = p ? p.name : generic[0];
+    b.querySelector('.ro').textContent = p ? `${p.shop} · ${KC(p.price)}` + (p.w ? ` · ${dims(p)}` : '') : generic[1];
     if (p) b.querySelector('img').src = p.img;
-    b.onclick = () => pick(it, p);
+    b.onclick = () => onPick(p);
     wrap.append(b);
   }
-  const p = BY_ID.get(it.pick), n = document.createElement('p'); n.className = 'prod-note';
-  if (it.pick && !p) n.textContent = 'This model is no longer in products.js.';
-  else if (p) {
-    n.textContent = [p.note, p.shop === 'Bazoš' ? 'Second-hand listing, it may already be sold.' : '', `Price checked ${p.checked}.`].filter(Boolean).join(' ') + ' ';
-    const a = document.createElement('a'); a.href = p.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = `Open on ${p.shop} ↗`; n.append(a);
+  return wrap;
+}
+function productNote(id) {
+  const p = BY_ID.get(id), n = document.createElement('p'); n.className = 'prod-note';
+  if (!p) { n.textContent = 'This model is no longer in products.js.'; return n; }
+  n.textContent = [p.note, p.shop === 'Bazoš' ? 'Second-hand listing, it may already be sold.' : '', `Price checked ${p.checked}.`].filter(Boolean).join(' ') + ' ';
+  const a = document.createElement('a'); a.href = p.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = `Open on ${p.shop} ↗`; n.append(a);
+  return n;
+}
+function addProducts(box, it) {
+  const out = [], list = CATALOG[catOf(it)];
+  if (list?.length) {
+    out.push(productList('Model', list.map(p => ({ ...p, ...['w', 'd', 'h'].reduce((o, k) => (o[k] = p[k] ?? (it.base || it)[k], o), {}) })), it.pick,
+      ['Generic ' + T[it.type].name.toLowerCase(), `placeholder · ${dims(it.base || it)}`], (p) => pick(it, p)));
+    if (it.pick) out.push(productNote(it.pick));
   }
-  box.querySelector('.card-head').after(wrap, ...(it.pick ? [n] : []));
-  const on = wrap.querySelector('.on'); if (on) wrap.scrollTop = on.offsetTop - wrap.offsetTop - 60; // keep the chosen model in view
+  if (it.type === 'bed' && CATALOG.bedding?.length) {
+    out.push(productList('Bedding', CATALOG.bedding, it.bedding, ['Plain bedding', 'colour from the style'], (p) => {
+      if (p) Object.assign(it, { bedding: p.id, color2: p.color }); else delete it.bedding;
+      edited(); renderEditor(); renderAll();
+    }));
+    if (it.bedding) out.push(productNote(it.bedding));
+  }
+  if (!out.length) return;
+  box.querySelector('.card-head').after(...out);
+  for (const w of box.querySelectorAll('.prods')) { const on = w.querySelector('.on'); if (on) w.scrollTop = on.offsetTop - w.offsetTop - 60; } // keep the chosen model in view
 }
 function renderShop() {
-  const box = $('#shop'), picked = items.filter(i => BY_ID.has(i.pick));
+  const box = $('#shop'), picked = items.flatMap(i => [i.pick, i.bedding].filter(id => BY_ID.has(id)).map(pick => ({ id: i.id, pick })));
   const generic = items.filter(i => !i.pick && CATALOG[catOf(i)]?.length).length;
   box.innerHTML = `<div class="card-head"><h2>Shopping list</h2><span class="ro">${generic} still generic</span></div>`;
   if (!picked.length) { box.insertAdjacentHTML('beforeend', '<p class="empty">Select a piece and pick a real model. Its price shows up here.</p>'); return; }
@@ -1856,7 +1874,7 @@ const three = (() => {
     const seen = new Set();
     for (const it of list) {
       seen.add(it.id);
-      const key = [it.type, it.w, it.d, it.h, it.color, it.color2, it.style, it.aim, it.pick, it.potc].join('|');
+      const key = [it.type, it.w, it.d, it.h, it.color, it.color2, it.style, it.aim, it.pick, it.bedding, it.potc].join('|');
       let g = groups.get(it.id);
       if (!g || g.userData.key !== key) {
         if (g) scene.remove(g);
