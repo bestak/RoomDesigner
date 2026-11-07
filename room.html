@@ -75,6 +75,7 @@ select,input,textarea{background:var(--panel);border:1px solid var(--line);borde
 #no3d{padding:16px;color:var(--muted)}
 #photoUi{position:absolute;left:8px;bottom:8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:rgba(20,22,21,.72);color:#fff;padding:6px 8px;border-radius:8px;font-size:13px}
 #photoUi[hidden]{display:none}
+#photoUi button{color:#1E2522;background:#fff}
 
 .side{display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:grid;gap:8px}
@@ -2230,7 +2231,7 @@ async function photo(on) {
   for (const m of photoSwap) { m.userData.normal ||= Object.fromEntries(Object.keys(m.userData.photo).map(k => [k, m[k]])); Object.assign(m, m.userData.photo); m.needsUpdate = true; }
   const sky = new ptLib.GradientEquirectTexture(); sky.topColor.set(0xbcd3ea); sky.bottomColor.set(0x8a9479); sky.exponent = 1.5; sky.update();
   const tracer = new ptLib.WebGLPathTracer(renderer);
-  Object.assign(tracer, { bounces: 4, filterGlossyFactor: .5, minSamples: 2, renderDelay: 0, fadeDuration: 0, dynamicLowRes: true, renderScale: Math.min(1, 1200 / host.clientWidth) / renderer.getPixelRatio() });
+  Object.assign(tracer, { bounces: 4, filterGlossyFactor: 1, minSamples: 2, renderDelay: 0, fadeDuration: 0, dynamicLowRes: true, renderScale: Math.min(1, 1200 / host.clientWidth) / renderer.getPixelRatio() });
   tracer.tiles.set(1, 1);
   const dq = new FullScreenQuad(new ptLib.DenoiseMaterial({ blending: THREE.NoBlending }));
   tracer.renderToCanvasCallback = (target, r) => { // edge-aware blur that fades out as samples add up
@@ -2243,7 +2244,7 @@ function photoFrame() {
   if (pt.dirty) {
     cutaway(); sel && (sel.visible = false);
     // the sky is only seen through the windows; the window area lights carry the daylight, which the tracer samples far better
-    const m = MOODS[mood]; scene.environment = null; scene.background = pt.sky; scene.backgroundIntensity = Math.max(1, m.sky * .8);
+    const m = MOODS[mood]; scene.environment = null; pt.inside = walls.every(g => g.visible); if (pt.inside) scene.background = pt.sky; else bg(); // from outside the room keep the page colour scene.backgroundIntensity = Math.max(1, m.sky * .8);
     pt.sky.topColor.setHex(m.skyTop); pt.sky.bottomColor.setHex(m.skyLow); pt.sky.update();
     renderer.toneMappingExposure = m.exp * (m.sun > 1 ? 1 : .4); // bounced lamp light adds up in the path tracer, the raster view has none
     for (const L of winLights) L.intensity = m.win[1] * 1.1;
@@ -2254,7 +2255,7 @@ function photoFrame() {
     pt.tracer.setScene(scene, cam); pt.dirty = false; pt.cam = cam.matrixWorld.clone();
     for (const o of off) o.castShadow = false; for (const o of dark) o.visible = true;
   }
-  if (!pt.cam.equals(cam.matrixWorld)) { pt.tracer.updateCamera(); pt.cam.copy(cam.matrixWorld); cutaway(); }
+  if (!pt.cam.equals(cam.matrixWorld)) { pt.tracer.updateCamera(); pt.cam.copy(cam.matrixWorld); cutaway(); if (walls.every(g => g.visible) !== pt.inside) pt.dirty = true; }
   if (pt.tracer.samples < target() || saveNext) pt.tracer.renderSample(); // a finished image stays on the canvas
   const n = Math.floor(pt.tracer.samples);
   photoMsg.textContent = n < target() ? `Rendering ${n} / ${target()} samples. Move the view to start again.` : `Done (${target()} samples).`;
@@ -2327,6 +2328,5 @@ renderer.setAnimationLoop((t, frame) => {
   composer.render();
 });
 three = { sync, cables };
-window.__3d = { THREE, renderer, scene, world, cam, ctl, MOODS, LIGHT, setMood, sun, gtao, winLights, B }; // for tuning from the console
 renderAll(false);
 </script>
