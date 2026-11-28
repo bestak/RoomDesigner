@@ -152,6 +152,26 @@ select,input,textarea{background:var(--panel);border:1px solid var(--line);borde
 body.focus3d .work{grid-template-columns:minmax(0,1fr);height:calc(100% - 64px)}
 body.focus3d .work > .pane:first-child, body.focus3d .side{display:none}
 body.focus3d .pane{height:auto}
+/* wall fixings: drawings for the landlord, always black on white so they print and export the same */
+#fixings{margin-top:12px;height:auto}
+body.focus3d #fixings{display:none}
+.fix-views{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,560px),1fr));gap:12px;padding:12px}
+#fix3dFig{grid-column:1/-1}
+.fix-views figure{margin:0;display:flex;flex-direction:column;gap:6px;min-width:0}
+.fix-views figcaption{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.fix-views svg,#fix3d{background:#fff;border:1px solid var(--line);border-radius:6px;width:100%;display:block}
+#fix3d{aspect-ratio:2/1;max-height:70vh;position:relative;color:#555;font-size:12px}
+#fix3d canvas{width:100%!important;height:100%!important;display:block}
+#fix3d p{margin:0;padding:12px}
+.fix-table{padding:0 12px 12px;overflow-x:auto}
+.fix-table table{border-collapse:collapse;width:100%;font-size:12px}
+.fix-table th,.fix-table td{border-top:1px solid var(--line);padding:5px 6px;text-align:left;vertical-align:top}
+.fix-table th{color:var(--muted);font-weight:600}
+.fix-table .bad{color:var(--err);font-weight:600}
+@media print{
+  body{padding:0;height:auto} body > :not(#fixings){display:none!important}
+  #fixings{border:0} #fixings button{display:none} .fix-views{grid-template-columns:1fr 1fr} .fix-views figure{break-inside:avoid}
+}
 @media (max-width:1100px){
   .work{grid-template-columns:minmax(0,1fr) minmax(0,1fr);height:auto}
   .pane{height:75vh}
@@ -250,6 +270,18 @@ body.focus3d .pane{height:auto}
     </div>
   </aside>
 </main>
+
+<section class="pane" id="fixings">
+  <div class="pane-head">
+    <h2>Wall fixings · drill points for the landlord</h2>
+    <div class="tools"><button id="fixPrint" title="Print this section, or save it as PDF from the print dialog">Print / PDF</button></div>
+  </div>
+  <div class="fix-views" id="fixViews">
+    <figure id="fix3dFig"><figcaption><span>3D · fixed pieces only, see-through</span><button data-png="3d">Save PNG</button></figcaption>
+      <div id="fix3d"><p>The 3D view needs an internet connection.</p></div></figure>
+  </div>
+  <div class="fix-table" id="fixTable"></div>
+</section>
 
 <script src="products.js"></script>
 <script id="core">
@@ -1002,6 +1034,75 @@ function power(all, sockets) {
   const splits = Object.entries(uses).filter(([k, v]) => k[0] === 's' ? v > 1 : v >= 1).length;
   return { plugs, runs, pieces, climbs, cable, channel, splits, over: runs.filter(r => r.over).length };
 }
+
+// ---- wall fixings for the landlord: where the tall pieces and the TV mount get screwed to the wall ----
+// Each wall is seen from inside the room: u = cm from its left corner, z = cm above the floor. at(u) gives the plan point.
+const DOOR_TOP = 221, FRAME = 7; // door opening height (as in 3D) and the frame trim width beside it
+const WALLS = {
+  west: { name: 'West wall (piano wall)', len: ROOM.d, u: (x, y) => ROOM.d - y, at: (u) => [0, ROOM.d - u], ends: ['window wall', 'door wall'], holes: [] },
+  east: { name: 'East wall (wardrobe wall)', len: ROOM.d, u: (x, y) => y, at: (u) => [ROOM.w, u], ends: ['door wall', 'window wall'], holes: [[EDOOR.y0, EDOOR.y1, 0, DOOR_TOP, 'East door (stays shut)']] },
+  door: { name: 'Door wall', len: ROOM.w, u: (x) => x, at: (u) => [u, 0], ends: ['west wall', 'east wall'], holes: [[DOOR.x0, DOOR.x1, 0, DOOR_TOP, 'Entrance']] },
+  window: { name: 'Window wall', len: ROOM.w, u: (x) => ROOM.w - x, at: (u) => [ROOM.w - u, ROOM.d], ends: ['east wall', 'west wall'], holes: WINDOWS.map(([a, b]) => [ROOM.w - b, ROOM.w - a, 100, 228, 'Window']) },
+};
+const BACK = ['door', 'east', 'window', 'west']; // the wall a piece's back faces at rot 0, 90, 180, 270
+const SRC = {
+  wardrobe: 'IKEA manual AA-2391353-6, step 28',
+  dresser: 'IKEA manual AA-2616084-2, steps 26–31',
+  kallax: 'IKEA manual AA-2703514-1',
+  tv: 'Alza dimension drawing of the AlzaErgo T110B',
+};
+function fixings(list) {
+  const out = [];
+  for (const it of list) {
+    const k = it.type === 'kallax5' ? 'kallax' : it.type;
+    if (!SRC[k]) continue;
+    const b = aabb(it), touch = { west: b.x0 < 3, east: b.x1 > ROOM.w - 3, door: b.y0 < 3, window: b.y1 > ROOM.d - 3 };
+    const back = BACK[Math.round((((it.rot % 360) + 360) % 360) / 90) % 4], wall = touch[back] ? back : Object.keys(touch).find(w => touch[w]);
+    if (!wall) continue;
+    const W = WALLS[wall], e = [W.u(b.x0, b.y0), W.u(b.x1, b.y1)], u0 = Math.min(...e), u1 = Math.max(...e), z0 = it.z || 0, top = z0 + it.h;
+    const f = { it, wall, u0, u1, z0, z1: top, src: SRC[k] };
+    const ends = (inset, z) => [[u0 + inset, z], [u1 - inset, z]];
+    if (k === 'tv') { // plate centred on the TV; hole spacing measured off the drawing (255 × 102 mm plate)
+      const c = (u0 + u1) / 2, m = z0 + it.h / 2;
+      f.pts = [[c - 12.3, m + 4.55], [c + 12.3, m + 4.55], [c - 12.3, m - 4.55], [c + 12.3, m - 4.55]];
+      f.plate = [c - 12.75, c + 12.75, m - 5.1, m + 5.1];
+      f.hw = 'Wall plate 25.5 × 10.2 cm, 4 holes 24.6 × 9.1 cm apart. ST6.3×55 screws + Fischer SX10×50 plugs (in the box). Drill Ø10 mm, 60 mm deep.';
+      f.note = 'Plate centred on the TV. This assumes the TV\'s VESA 100 holes are in the middle of its back. Hole spacing ±0.5 cm.';
+    } else if (k === 'wardrobe' && wall === 'east' && u0 < EDOOR.y1 && u1 > EDOOR.y0) {
+      // its back is on the door leaf, so a batten spans the door and the wardrobe screws into the batten, not the door
+      const z = top - 6, a = EDOOR.y0 - FRAME - 5, c = EDOOR.y1 + FRAME + 5;
+      f.pts = [[a, z], [c, z]];
+      f.batten = [a - 5, c + 5, z - 2.5, z + 2.5];
+      f.hw = 'Wooden batten ≈ 3 × 5 cm, screwed to the wall beside the door frame on both sides. Ø8 mm plug + screw for concrete, 70 mm deep. The wardrobe then screws into the batten with its own IKEA screws.';
+      f.note = 'The wardrobe stands in front of the east door. Nothing is screwed into the door or its frame.';
+    } else if (k === 'kallax' && !touch[back]) { // side panel on the wall: brackets on the top panel, leg on the wall
+      f.pts = ends(8, top - 2.5);
+      f.hw = '2 IKEA L-brackets (in the box), side-to-wall option. Screw + plug for concrete NOT in the box: Ø8 mm plug suggested.';
+      f.src += ', steps 20–23';
+    } else {
+      const [inset, drop] = { wardrobe: [5, 5], dresser: [5, 4], kallax: [6, 6] }[k];
+      f.pts = ends(inset, top - drop);
+      f.hw = { wardrobe: '2 screws through the top back rail. Screws + plugs in the box. Drill Ø8 mm, 70 mm deep (solid wall).',
+        dresser: '2 IKEA angle brackets under the top panel. Plugs in the box. Drill Ø8 mm, 70 mm deep (solid wall).',
+        kallax: '2 IKEA brackets at the top back corners. Screw + plug for concrete NOT in the box: Ø8 mm plug suggested.' }[k];
+      if (k === 'kallax') f.src += ', steps 21–24';
+    }
+    out.push(f);
+  }
+  const order = Object.keys(WALLS);
+  out.sort((a, b) => order.indexOf(a.wall) - order.indexOf(b.wall) || a.u0 - b.u0);
+  let n = 0;
+  const hole = (w, u, z) => WALLS[w].holes.find(([a, b, z0, z1]) => u > a - FRAME && u < b + FRAME && z > z0 && z < z1 + FRAME);
+  for (const f of out) f.pts = f.pts.map(([u, z]) => {
+    const h = hole(f.wall, u, z), p = { n: ++n, z: Math.round(z * 10) / 10 };
+    if (h) { // slide the bracket along the piece until it clears the frame
+      const v = [h[0] - FRAME - 3, h[1] + FRAME + 3].filter(v => v > f.u0 + 2 && v < f.u1 - 2).sort((a, b) => Math.abs(a - u) - Math.abs(b - u))[0];
+      if (v !== undefined) { u = v; p.moved = true; } else p.bad = true;
+    }
+    p.u = Math.round(u * 10) / 10; return p;
+  });
+  return out;
+}
 </script>
 
 <div id="arUi" hidden>
@@ -1480,9 +1581,102 @@ document.addEventListener('keydown', (e) => {
 let three = { sync() {}, cables() {} };
 
 // ---------- glue ----------
+// ---------- wall fixings: one elevation drawing per wall that gets drilled, plus the table ----------
+const today = () => new Date().toISOString().slice(0, 10);
+function pngDownload(src, name) {
+  const a = document.createElement('a'); a.download = name; a.href = src; a.click();
+}
+function svgPng(s, name) { // the drawings use attributes only, so the serialized SVG renders on its own
+  const vb = s.viewBox.baseVal, k = 4, c = document.createElement('canvas'), img = new Image();
+  c.width = vb.width * k; c.height = vb.height * k;
+  img.onload = () => { const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height); pngDownload(c.toDataURL('image/png'), name); };
+  const copy = s.cloneNode(true); copy.setAttribute('width', c.width); copy.setAttribute('height', c.height); // rasterise at full size, not 300 × 150
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(copy));
+}
+const RED = '#C8102E', fmt = (v) => String(Math.round(v * 10) / 10);
+function elevation(key, list) {
+  const W = WALLS[key], H = ROOM.h, L = 52, T = 36, w = W.len + L + 24, h = H + T + 112, Y = (z) => H - z;
+  const s = el('svg', { viewBox: `0 0 ${w} ${h}`, 'font-family': 'Helvetica, Arial, sans-serif', 'aria-label': `${W.name}, drill points` });
+  el('rect', { width: w, height: h, fill: '#fff' }, s);
+  const defs = el('defs', {}, s), pat = el('pattern', { id: 'fh-' + key, width: 4, height: 4, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, defs);
+  el('line', { x1: 0, y1: 0, x2: 0, y2: 4, stroke: '#000', 'stroke-width': .5 }, pat);
+  const g = el('g', { transform: `translate(${L} ${T})` }, s);
+  const text = (x, y, t, a = {}) => { const e = el('text', { x, y, 'font-size': 8.5, fill: '#111', ...a }, g); e.textContent = t; return e; };
+  const line = (x1, y1, x2, y2, a = {}) => el('line', { x1, y1, x2, y2, stroke: '#111', 'stroke-width': .4, ...a }, g);
+  const box = (u0, u1, z0, z1, a = {}) => el('rect', { x: u0, y: Y(z1), width: u1 - u0, height: z1 - z0, fill: 'none', stroke: '#111', 'stroke-width': .5, ...a }, g);
+  text(0, -20, W.name.toUpperCase() + ' · seen from inside the room', { 'font-size': 12, 'font-weight': 700 });
+  text(0, -7, `left corner: ${W.ends[0]} · right corner: ${W.ends[1]}`, { 'font-size': 8, fill: '#555' });
+  box(0, W.len, 0, H, { 'stroke-width': 1.2 });
+  el('rect', { x: -6, y: H, width: W.len + 12, height: 5, fill: `url(#fh-${key})`, stroke: 'none' }, g);
+  line(-6, H, W.len + 6, H, { 'stroke-width': 1.2 });
+  for (const [u0, u1, z0, z1, name] of W.holes) {
+    box(u0 - FRAME, u1 + FRAME, z0, z1 + FRAME, { stroke: '#777', 'stroke-dasharray': '2 1.5' });
+    box(u0, u1, z0, z1, { fill: '#F2F2F2', 'stroke-width': .7 });
+    line(u0, Y(z0), (u0 + u1) / 2, Y(z1), { stroke: '#999' }); line(u1, Y(z0), (u0 + u1) / 2, Y(z1), { stroke: '#999' });
+    text((u0 + u1) / 2, Y(z1) + 10, name, { 'text-anchor': 'middle', fill: '#555' });
+  }
+  for (const f of list) {
+    box(f.u0, f.u1, f.z0, f.z1, { 'stroke-dasharray': '4 2', stroke: '#444' });
+    text((f.u0 + f.u1) / 2, f.z0 > 0 ? Y(f.z0) + 10 : Y(f.z0) - 5, f.it.name.split(',')[0], { 'text-anchor': 'middle', 'font-size': 8, fill: '#444' });
+    if (f.plate) box(f.plate[0], f.plate[1], f.plate[2], f.plate[3], { 'stroke-width': .7 });
+    if (f.batten) box(f.batten[0], f.batten[1], f.batten[2], f.batten[3], { fill: `url(#fh-${key})`, 'stroke-width': .7 });
+  }
+  const us = new Set(), zs = new Set();
+  for (const f of list) for (const p of f.pts) {
+    const x = p.u, y = Y(p.z);
+    line(x, y, x, H + 14, { stroke: '#888', 'stroke-width': .25, 'stroke-dasharray': '1 1' });
+    line(-14, y, x, y, { stroke: '#888', 'stroke-width': .25, 'stroke-dasharray': '1 1' });
+    el('circle', { cx: x, cy: y, r: 2.4, fill: '#fff', stroke: p.bad ? '#E07000' : RED, 'stroke-width': .8 }, g);
+    line(x - 4, y, x + 4, y, { stroke: RED, 'stroke-width': .5 }); line(x, y - 4, x, y + 4, { stroke: RED, 'stroke-width': .5 });
+    const under = f.pts.some(q => Math.abs(q.u - p.u) < 1 && q.z > p.z && q.z - p.z < 15); // another hole just above: number goes below
+    text(x + 3.5, under ? y + 11 : y - 4, p.n, { 'font-size': 10, 'font-weight': 700, fill: RED });
+    us.add(p.u); zs.add(p.z);
+  }
+  // ordinate dimensions: distances from the left corner along the bottom, heights from the floor on the left
+  line(0, H + 14, W.len, H + 14, { 'stroke-width': .5 });
+  text(0, H + 26, '0', { 'text-anchor': 'middle', 'font-size': 7.5 });
+  const spread = (vs, gap) => { let last = -1e9; return vs.sort((a, b) => a - b).map(v => [v, last = Math.max(v, last + gap)]); }; // labels too close move aside on a leader
+  for (const [u, lx] of spread([...us], 9.5)) {
+    line(u, H + 11, u, H + 17, { 'stroke-width': .6 }); line(u, H + 17, lx, H + 21, { 'stroke-width': .3 });
+    text(lx - 2.6, H + 22, fmt(u), { 'font-size': 7.5, transform: `rotate(90 ${lx - 2.6} ${H + 22})` });
+  }
+  line(-14, 0, -14, H, { 'stroke-width': .5 });
+  for (const [z, lz] of spread([...zs], 9)) {
+    line(-17, Y(z), -11, Y(z), { 'stroke-width': .6 }); line(-17, Y(z), -20, Y(lz), { 'stroke-width': .3 });
+    text(-21, Y(lz) + 2.6, fmt(z), { 'text-anchor': 'end', 'font-size': 7.5 });
+  }
+  text(-21, H + 2.6, '0', { 'text-anchor': 'end', 'font-size': 7.5 });
+  text(-L + 8, H / 2, 'height from floor', { 'font-size': 7.5, fill: '#555', transform: `rotate(-90 ${-L + 8} ${H / 2})`, 'text-anchor': 'middle' });
+  // title block
+  const tb = H + 66;
+  line(0, tb - 10, W.len, tb - 10, { 'stroke-width': .5 });
+  text(0, tb, `Room ${ROOM.d} × ${ROOM.w} cm, ceiling ${ROOM.h} cm. All sizes in cm: distance from the left corner, height from the floor. ${today()}`, { 'font-size': 8 });
+  text(0, tb + 11, 'Red cross = drill hole, number = row in the table. Dashed = furniture outline and door frame. Hatched = batten.', { 'font-size': 7.5, fill: '#444' });
+  text(0, tb + 21, 'IKEA gives no hole distances: furniture holes ±2 cm, TV plate ±0.5 cm. Mark through the bracket on site before drilling.', { 'font-size': 7.5, fill: '#444' });
+  return s;
+}
+function renderFix() {
+  const fx = fixings(items), views = $('#fixViews'), fig3d = $('#fix3dFig');
+  views.querySelectorAll('figure.wall').forEach(f => f.remove());
+  for (const key of Object.keys(WALLS)) {
+    const list = fx.filter(f => f.wall === key); if (!list.length) continue;
+    const fig = document.createElement('figure'); fig.className = 'wall';
+    fig.innerHTML = `<figcaption><span>${WALLS[key].name}</span><button>Save PNG</button></figcaption>`;
+    const s = elevation(key, list); fig.append(s);
+    fig.querySelector('button').onclick = () => svgPng(s, `fixings-${key}-wall-${today()}.png`);
+    views.insertBefore(fig, fig3d);
+  }
+  const esc = (t) => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const pts = (f) => f.pts.map(p => `<div class="mono${p.bad ? ' bad' : ''}">${p.n}: ${fmt(p.u)} · ${fmt(p.z)}${p.moved ? ' (moved off the door frame)' : ''}${p.bad ? ' ON THE DOOR, move the piece' : ''}</div>`).join('');
+  $('#fixTable').innerHTML = fx.length ? `<table><thead><tr><th>Wall</th><th>Piece</th><th>Holes: # from corner · height</th><th>Hardware and drilling</th><th>Source</th></tr></thead><tbody>${
+    fx.map(f => `<tr><td>${esc(WALLS[f.wall].name)}</td><td>${esc(f.it.name)}</td><td>${pts(f)}</td><td>${esc(f.hw)}${f.note ? `<br><small>${esc(f.note)}</small>` : ''}</td><td><small>${esc(f.src)}</small></td></tr>`).join('')
+  }</tbody></table><p class="hint"><small>Wall type to confirm on site (probably concrete or brick, old building). ${fx.reduce((t, f) => t + f.pts.length, 0)} holes in total. Door frame trim taken as ${FRAME} cm wide, door opening ${DOOR_TOP} cm high.</small></p>` : '<p class="hint">No wardrobe, chest, KALLAX or TV stands against a wall in this layout.</p>';
+}
+$('#fixPrint').onclick = () => window.print();
+
 function renderAll(save = true) {
   curIssues = issues(items);
-  renderPlan(); renderIssues(); fillEditor(); renderShop();
+  renderPlan(); renderIssues(); fillEditor(); renderShop(); renderFix();
   three.sync(items, selId);
   if (save) persist();
 }
@@ -2199,7 +2393,60 @@ function sync(list, selectedId) {
   const sg = groups.get(selectedId);
   if (sg) { sel = new THREE.BoxHelper(sg, 0x2f9f94); scene.add(sel); }
   if (pt) pt.dirty = true;
+  fixSync(list);
 }
+
+// ---------- wall fixings: see-through 3D of the pieces that get fixed, with the drill points on the walls ----------
+const fixHost = $('#fix3d'); fixHost.textContent = '';
+const fixR = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); // keeps the frame for Save PNG and printing
+fixR.setPixelRatio(Math.min(devicePixelRatio, 2)); fixHost.append(fixR.domElement);
+const fixScene = new THREE.Scene(); fixScene.background = new THREE.Color('#FFFFFF');
+const fixWorld = new THREE.Group(); fixWorld.scale.setScalar(.01); fixScene.add(fixWorld);
+const fixCam = new THREE.PerspectiveCamera(50, 2, .05, 60), fixCtl = new OrbitControls(fixCam, fixR.domElement);
+fixCam.position.set(1.78, 3.4, -1.5); fixCtl.target.set(1.78, 1.1, 3.4); fixCtl.update();
+const fixDraw = () => fixR.render(fixScene, fixCam);
+fixCtl.addEventListener('change', fixDraw);
+new ResizeObserver(() => { const w = fixHost.clientWidth, h = fixHost.clientHeight; if (!w || !h) return; fixR.setSize(w, h, false); fixCam.aspect = w / h; fixCam.updateProjectionMatrix(); fixDraw(); }).observe(fixHost);
+const ink = (color, opacity = 1) => new THREE.LineBasicMaterial({ color, transparent: opacity < 1, opacity });
+const onWall = (key, u, z) => { const [x, y] = WALLS[key].at(u); return new THREE.Vector3(x, z, y); };
+const loop = (parent, pts, mat) => parent.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), mat));
+const wallRect = (parent, key, u0, u1, z0, z1, mat) => loop(parent, [onWall(key, u0, z0), onWall(key, u1, z0), onWall(key, u1, z1), onWall(key, u0, z1)], mat);
+{ // the room: edges, doors and windows
+  const room = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(ROOM.w, ROOM.h, ROOM.d)), ink('#8A9096'));
+  room.position.set(ROOM.w / 2, ROOM.h / 2, ROOM.d / 2); fixWorld.add(room);
+  for (const key in WALLS) for (const [u0, u1, z0, z1] of WALLS[key].holes) wallRect(fixWorld, key, u0, u1, z0, z1, ink('#8A9096'));
+}
+const label = (n) => {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  x.fillStyle = '#C8102E'; x.beginPath(); x.arc(32, 32, 30, 0, 7); x.fill();
+  x.fillStyle = '#fff'; x.font = 'bold 34px Helvetica, Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(n, 32, 34);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false })); sp.scale.setScalar(20); sp.renderOrder = 2; return sp;
+};
+let fixG = null;
+function fixSync(list) {
+  if (fixG) { fixWorld.remove(fixG); fixG.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); }); }
+  fixG = new THREE.Group(); fixWorld.add(fixG);
+  const fx = fixings(list);
+  for (const key of new Set(fx.map(f => f.wall))) { // a faint fill on each wall that gets drilled
+    const W = WALLS[key], q = [onWall(key, 0, 0), onWall(key, W.len, 0), onWall(key, W.len, ROOM.h), onWall(key, 0, ROOM.h)];
+    const geo = new THREE.BufferGeometry().setFromPoints([q[0], q[1], q[2], q[0], q[2], q[3]]);
+    fixG.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#E8C9C9', transparent: true, opacity: .18, side: THREE.DoubleSide, depthWrite: false })));
+  }
+  for (const f of fx) {
+    const it = f.it, g = new THREE.Group(), geo = new THREE.BoxGeometry(it.w, it.h, it.d);
+    g.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), ink('#1E2522')));
+    g.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#B89A6E', transparent: true, opacity: .14, depthWrite: false })));
+    g.position.set(it.x, (it.z || 0) + it.h / 2, it.y); g.rotation.y = -it.rot * Math.PI / 180; fixG.add(g);
+    for (const r of [f.plate, f.batten]) if (r) wallRect(fixG, f.wall, r[0], r[1], r[2], r[3], ink('#1E2522'));
+    for (const p of f.pts) {
+      const at = onWall(f.wall, p.u, p.z), dot = new THREE.Mesh(new THREE.SphereGeometry(2.2, 12, 8), new THREE.MeshBasicMaterial({ color: p.bad ? '#E07000' : '#C8102E' }));
+      dot.position.copy(at); fixG.add(dot);
+      const l = label(p.n); l.position.copy(at).add(new THREE.Vector3(ROOM.w / 2 - at.x, 0, ROOM.d / 2 - at.z).setLength(9)).add(new THREE.Vector3(0, 8, 0)); fixG.add(l);
+    }
+  }
+  fixDraw();
+}
+document.querySelector('[data-png="3d"]').onclick = () => { fixDraw(); pngDownload(fixR.domElement.toDataURL('image/png'), `fixings-3d-${today()}.png`); };
 
 // ---------- camera, views, moods ----------
 const VIEWS = { // [camera, target] in cm
