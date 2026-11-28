@@ -18,6 +18,7 @@ P = {
   110: (72, 80, 98, '#5E6448', '#C9A06D', dict(kind='wing', cord=1), 'HUNDESTED, zelený manšestr', ''),
   311: (66, 68, 84, '#6C6C6C', '#C9A06D', dict(kind='shell'), 'UDSBJERG, šedá/dub', ''),
   312: (80, 55, 43, '#C9A57A', None, dict(legs='nest'), 'MUNKEBO, Ø55 + Ø45', 'Two tables, 43 and 40 cm high. The small one slides under the big one.'),
+  330: (55, 55, 45, '#D2C2AC', None, dict(shape='rect', legs='thick', tt=5), 'LACK, bíle mořený dub', ''),
   323: (160, 80, 75, '#B88A5A', '#E2C49A', dict(build='desk_trestle', top='lamella'), 'Dubová deska + 2× ARCHITEKT', 'Hornbach oiled oak top 160 × 80 × 2.6 cm on two Bauhaus ARCHITEKT pine trestles (659 Kč each, height 70–98.5 cm): bauhaus.cz/architekt-univerzalni-koza-21780589'),
   # rugs (the planner turns them to match the rug they replace). pile: flat | short | shag
   313: (120, 180, 1, '#CFC4B6', '#2B2A28', dict(pile='flat', stripes=1), 'TIPHEDE, přírodní/černá', ''),
@@ -27,6 +28,11 @@ P = {
   317: (80, 150, 3, '#62665F', None, dict(pile='shag'), 'LINDKNUD, tmavě šedá', ''),
   324: (120, 170, 2, '#4C5A45', None, dict(pile='short'), 'POUFFY 5100, tm. zelená', ''),
   325: (80, 150, 3, '#7E9A4C', None, dict(pile='shag'), 'Life, zelená (Ayyildiz)', ''),
+  # lamps already owned. look: shade = drum | cyl | globe | dome | cone, sw/sh = shade width/height, base = tripod | feet | vase | arm, weave = cane; color2 = pole
+  326: (29, 29, 153, '#F2F0EA', '#D4D5D5', dict(shade='cyl', sw=42, sh=27), 'RINGSTA / SKAFTET, bílá/nikl', ''),
+  327: (18, 12, 47, '#F6EEDD', '#1E1F21', dict(base='arm', sw=12.5, wood='#D9B98F'), 'TVÄRHAND, černá/bambus', 'Bare globe bulb on a black arm, bamboo base.'),
+  328: (18, 18, 30, '#ECEAE4', '#D8B98F', dict(base='tripod', shade='cyl', sh=16), 'STORSEGEL, jasan/bílá', ''),
+  329: (13, 13, 26, '#D9B27C', '#1E1F21', dict(base='feet', shade='cyl', sh=23, weave='cane'), 'SAXHYTTAN, béžová/černá', 'Cane cylinder shade on small black feet.'),
   # window curtains: keep the planner's curtain size
   310: (None, None, None, '#7E816D', None, dict(weave='linen'), 'DYTÅG, šedozelené', 'Linen, filters light. 145 × 300 cm per curtain, hem to fit.'),
   318: (None, None, None, '#A3A797', None, dict(weave='cotton'), 'LENDA, světle šedozelená', '140 × 250 cm per curtain.'),

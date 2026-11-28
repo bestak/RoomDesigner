@@ -659,7 +659,7 @@ function W_PICK(wardrobe, wy, chest, cy) {
     w, SMALL_PLANT(w.x, b.y0 + 16, w.h), SMALL_PLANT(w.x, b.y1 - 16, w.h), buy(P('dresser', 332, 0, 90), chest, cy),
     own(P('kallax', 73.5, 362, 0), 'ikea-18'), ...A_BED().map(i => i.type === 'bed' && PROD.has('ikea-319') ? Object.assign(i, { bedding: 'ikea-319', color2: PROD.get('ikea-319').color }) : i),
     P('tv', 353, 469, 90, { z: 110 }), own(P('armchair', 304.5, 490, 135), 'jysk-110'), P('coffee', 231, 523, 0, { name: 'Chess table', w: 55, d: 55, chess: true }),
-    P('lamp', 341, 550), P('rug', 242, 473, 0, { w: 178, d: 117 }), own(P('curtains', CURTAIN.x, ROOM.d, 0, { style: 'linen' }), 'ikea-310'),
+    own(P('lamp', 341, 550), 'ikea-326'), P('rug', 242, 473, 0, { w: 178, d: 117 }), own(P('curtains', CURTAIN.x, ROOM.d, 0, { style: 'linen' }), 'ikea-310'),
   ];
 }
 const PICKS = {
@@ -1662,6 +1662,8 @@ function print(kind, c, c2) {
 }
 // rattan weave with holes, for the pendant
 const RATTAN = lazy(() => texSet(256, (u, v) => { const a = Math.abs(((u + v) * 16) % 1 - .5), b = Math.abs(((u - v + 1) * 16) % 1 - .5), on = Math.min(a, b) < .16; return { c: on ? .9 : 0, a: on ? 1 : 0, h: on ? 1 - Math.min(a, b) * 4 : 0 }; }, { normal: 2 }));
+// cane webbing (SAXHYTTAN): round holes in offset rows, one tile = 5 cm
+const CANE = lazy(() => texSet(128, (u, v) => { const e = Math.min(Math.hypot(u % .5 - .25, v % .5 - .25), Math.hypot((u + .25) % .5 - .25, (v + .25) % .5 - .25)), on = e > .11; return { c: on ? .85 + .15 * Math.min(1, (e - .11) * 8) : 0, a: on ? 1 : 0, h: on ? Math.min(1, (e - .11) * 6) : 0 }; }, { normal: 2 }));
 const SKY = lazy(() => { const c = cv(16, 256), x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#6E9BD1'); g.addColorStop(.55, '#CFE0EE'); g.addColorStop(.62, '#9AA593'); g.addColorStop(1, '#5D6553'); x.fillStyle = g; x.fillRect(0, 0, 16, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; });
 
 // ---------- materials ----------
@@ -1748,13 +1750,13 @@ sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0
 Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: .5, far: 20 }); sun.shadow.camera.layers.enableAll();
 scene.add(sun, sun.target); sun.target.position.set(1.78, 0, 2.8);
 const MOODS = {
-  day:     { exp: 1, env: .3, sun: 6, sunColor: 0xfff1dc, sunPos: [.9, 4.2, 9], win: [0xe2ebf5, 45], sky: 5, skyTop: 0xbcd3ea, skyLow: 0x8a9479, lamp: 0, table: 0, pendant: 0, tv: 0, screen: .02, led: 0, bg: null },
-  evening: { exp: 1, env: .05, sun: .8, sunColor: 0xff8f45, sunPos: [-.6, 1.1, 11.5], win: [0xffa36b, 2], sky: 1.2, skyTop: 0x3a4a78, skyLow: 0xd9895a, lamp: 1, table: 1, pendant: 0, tv: .4, screen: .8, led: 1, bg: '#1D1614' },
-  night:   { exp: .85, env: .02, sun: .12, sunColor: 0x7d95c9, sunPos: [2.6, 5.2, 9.5], win: [0x34497a, .8], sky: .15, skyTop: 0x0b1020, skyLow: 0x1c2333, lamp: 1, table: 1, pendant: 0, tv: .8, screen: 1.1, led: .9, bg: '#07090D' },
-  main:    { exp: 1, env: .06, sun: 0, sunColor: 0x7d95c9, sunPos: [2.6, 5.2, 9.5], win: [0x34497a, .8], sky: .15, skyTop: 0x0b1020, skyLow: 0x1c2333, lamp: 0, table: 0, pendant: 1, tv: 0, screen: .02, led: 0, bg: '#07090D' },
+  day:     { exp: 1, env: .3, sun: 6, sunColor: 0xfff1dc, sunPos: [.9, 4.2, 9], win: [0xe2ebf5, 45], sky: 5, skyTop: 0xbcd3ea, skyLow: 0x8a9479, lamp: 0, table: 0, pendant: 0, led: 0, bg: null },
+  evening: { exp: 1, env: .05, sun: .8, sunColor: 0xff8f45, sunPos: [-.6, 1.1, 11.5], win: [0xffa36b, 2], sky: 1.2, skyTop: 0x3a4a78, skyLow: 0xd9895a, lamp: 1, table: 1, pendant: 0, led: 1, bg: '#1D1614' },
+  night:   { exp: .85, env: .02, sun: .12, sunColor: 0x7d95c9, sunPos: [2.6, 5.2, 9.5], win: [0x34497a, .8], sky: .15, skyTop: 0x0b1020, skyLow: 0x1c2333, lamp: 1, table: 1, pendant: 0, led: .9, bg: '#07090D' },
+  main:    { exp: 1, env: .06, sun: 0, sunColor: 0x7d95c9, sunPos: [2.6, 5.2, 9.5], win: [0x34497a, .8], sky: .15, skyTop: 0x0b1020, skyLow: 0x1c2333, lamp: 0, table: 0, pendant: 1, led: 0, bg: '#07090D' },
 };
-const LIGHT = { lamp: 3.5, table: 2, pendant: 9, tv: .6, led: 1 }; // candela at full mood strength, tuned by eye against the tone mapping
-const lights = new Set(), glows = new Set(), screens = new Set(), winLights = [];
+const LIGHT = { lamp: 3.5, table: 2, pendant: 9, led: 1 }; // candela at full mood strength, tuned by eye against the tone mapping
+const lights = new Set(), glows = new Set(), winLights = [];
 let mood = store.get('room.mood', 'day'); if (!MOODS[mood]) mood = 'day';
 function addLight(parent, kind, color, x, y, z, shadow) {
   const L = new THREE.PointLight(color, 0, 0, 2); L.position.set(x, y, z); L.userData.kind = kind;
@@ -1769,7 +1771,6 @@ function setMood() {
   skyMat.emissiveIntensity = m.sky;
   for (const L of lights) L.intensity = L.parent ? (m[L.userData.kind] || 0) * LIGHT[L.userData.kind] * (L.userData.gain || 1) : 0;
   for (const s of glows) s.emissiveIntensity = s.userData.kind === 'led' ? m.led * 2 : s.userData.kind === 'pendant' ? m.pendant * 3 : (m[s.userData.kind] || 0) * 2.5;
-  for (const s of screens) s.emissiveIntensity = m.screen;
   bg();
 }
 
@@ -1962,7 +1963,7 @@ const B = {
     const b = soft(g, w - 14, h - 34, 11, 0, 32, -d / 2 + 9, fab, 4); b.rotation.x = -.16;
     for (const sx of [-1, 1]) { box(g, 6, 3, d - 6, sx * (w / 2 - 4), 56, 0, legc, .8); box(g, 3.5, 32, 3.5, sx * (w / 2 - 4), 24, d / 2 - 8, legc, .6); }
   },
-  // look: shape rect | round; legs tripod (default) | four | thick | thin | solid | pedestal | splay | nest (MUNKEBO pair); shelf
+  // look: shape rect | round; legs tripod (default) | four | thick | thin | solid | pedestal | splay | nest (MUNKEBO pair); shelf; tt = rect top thickness
   coffee(g, w, d, h, c, c2, it) {
     const L = it.look || {}, m = W(c), lm = W(c2 || c), lh = h - 2.5;
     const roundTop = (r, y, x = 0) => { const t = cyl(g, r, r, 2.5, x, y, 0, m, 64); return t; };
@@ -1973,7 +1974,7 @@ const B = {
       }
       return;
     }
-    if (L.shape === 'rect') box(g, w, 3, d, 0, lh - .5, 0, m, .6); else roundTop(w / 2, lh).scale.z = d / w;
+    if (L.shape === 'rect') { const tt = L.tt || 3; box(g, w, tt, d, 0, h - tt, 0, m, .6); } else roundTop(w / 2, lh).scale.z = d / w;
     const corners = (k) => [-1, 1].flatMap(sx => [-1, 1].map(sz => [sx * (w / 2 - k), sz * (d / 2 - k)]));
     const legs = L.legs || 'tripod';
     if (legs === 'tripod') for (let k = 0; k < 3; k++) { const a = k * 2.094; strut(g, [Math.cos(a) * w * .22, lh, Math.sin(a) * d * .22], [Math.cos(a) * w * .34, 0, Math.sin(a) * d * .34], 3, lm, 'taper'); }
@@ -2004,21 +2005,36 @@ const B = {
   // c = shade, c2 = pole/base. look: shade drum | dome | cone | globe; base disc | tripod | vase; sw = shade width
   lamp(g, w, d, h, c, c2, it) {
     const L = it.look || {}, pole = c2 ? M('metal', c2, { rough: .4 }) : BLACKMETAL, kind = L.shade || 'drum', sw = L.sw || w, table = h < 80;
-    const shH = kind === 'globe' ? Math.min(sw, h) : kind === 'dome' ? sw * .45 : Math.min(26, h * (table ? .45 : .5)), foot = h - shH;
-    if (L.base === 'tripod') for (let k = 0; k < 3; k++) { const a = k * 2.094 + .5; strut(g, [0, foot + 2, 0], [Math.cos(a) * (w / 2 - 1), 0, Math.sin(a) * (w / 2 - 1)], table ? 1.2 : 2.4, W(c2 || '#C9A06D'), 'taper'); }
+    const kindL = table ? 'table' : 'lamp';
+    if (L.base === 'arm') { // TVÄRHAND: wooden plinth, a rod that rises at the back and bends over, a bare bulb hanging from a socket
+      const rx = w / 2 - 3, sx = -w / 2 + 6, top = h - 1, bz = -d / 2 + 3;
+      box(g, w, 2, d, 0, 0, 0, W(L.wood || '#D9B98F'), .6);
+      strut(g, [rx, 2, bz], [rx, top - 1.5, bz], 1, pole, true); strut(g, [rx, top, bz], [sx, top, bz], 1, pole, true);
+      mesh(g, new THREE.TorusGeometry(1.5, .5, 8, 12, Math.PI / 2), pole, rx - 1.5, top - 1.5, bz);
+      cyl(g, 2, 2, 6, sx, top - 6.5, bz, pole, 20);
+      const bulb = new THREE.MeshPhysicalMaterial({ color: c, roughness: .05, transparent: true, opacity: .4, emissive: 0xffd9a0, emissiveIntensity: 0 }); bulb.userData.kind = kindL; glows.add(bulb);
+      const r = sw / 2; mesh(g, new THREE.SphereGeometry(r, 32, 20), bulb, sx, top - 6.5 - r * .95, bz).castShadow = false;
+      addLight(g, kindL, 0xffdcb4, sx, top - 6.5 - r, bz, false); return;
+    }
+    const shH = L.sh || (kind === 'globe' ? Math.min(sw, h) : kind === 'dome' ? sw * .45 : Math.min(26, h * (table ? .45 : .5))), foot = h - shH;
+    if (L.base === 'tripod') for (let k = 0; k < 3; k++) { const a = k * 2.094 + .5, c0 = Math.cos(a), s0 = Math.sin(a); strut(g, [c0 * sw * .2, foot + 3, s0 * sw * .2], [c0 * (w / 2 - 1), 0, s0 * (w / 2 - 1)], table ? 1.4 : 2.4, W(c2 || '#C9A06D')); }
+    else if (L.base === 'feet') for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + .4, r = sw / 2 - .8; strut(g, [Math.cos(a) * r, foot + 1, Math.sin(a) * r], [Math.cos(a) * (r + .8), 0, Math.sin(a) * (r + .8)], .8, pole); }
     else if (L.base === 'vase') { const v = M('ceramic', c2 || '#E9E1D5'); cyl(g, w * .22, w * .28, foot * .92, 0, 0, 0, v, 32); cyl(g, w * .1, w * .2, foot * .08 + 1, 0, foot * .92, 0, v, 24); }
     else if (foot > 0) { const r = Math.min(w / 2 - 2, table ? 7 : 14); cyl(g, r, r, 2, 0, 0, 0, pole, 32); cyl(g, table ? .8 : 1.1, table ? .8 : 1.1, foot + 1, 0, 2, 0, pole, 12); }
-    const shade = new THREE.MeshPhysicalMaterial({ color: c, ...FAB.linen(), roughness: .9, side: THREE.DoubleSide, emissive: 0xffc98a, emissiveIntensity: 0, sheen: .4, sheenColor: '#FFFFFF' });
-    shade.userData = { kind: table ? 'table' : 'lamp', tile: 2 }; glows.add(shade);
+    const shade = L.weave === 'cane'
+      ? new THREE.MeshPhysicalMaterial({ color: c, ...CANE(), alphaTest: .5, side: THREE.DoubleSide, roughness: .75, emissive: 0xffc98a, emissiveIntensity: 0 })
+      : new THREE.MeshPhysicalMaterial({ color: c, ...FAB.linen(), roughness: .9, side: THREE.DoubleSide, emissive: 0xffc98a, emissiveIntensity: 0, sheen: .4, sheenColor: '#FFFFFF' });
+    shade.userData = { kind: kindL, tile: L.weave === 'cane' ? 5 : 2 }; glows.add(shade);
     let sm;
     if (kind === 'globe') sm = mesh(g, new THREE.SphereGeometry(sw / 2, 32, 20), shade, 0, h - sw / 2, 0);
     else if (kind === 'dome') { sm = mesh(g, new THREE.SphereGeometry(sw / 2, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), shade, 0, h - shH, 0); sm.scale.y = .9; }
     else if (kind === 'cone') sm = mesh(g, new THREE.CylinderGeometry(sw / 2, 3, shH, 32, 1, true), shade, 0, foot + shH / 2, 0);
+    else if (kind === 'cyl') sm = mesh(g, new THREE.CylinderGeometry(sw / 2, sw / 2, shH, 48, 1, true), shade, 0, foot + shH / 2, 0);
     else sm = mesh(g, new THREE.CylinderGeometry(sw / 2 - 3, sw / 2, shH, 40, 1, true), shade, 0, foot + shH / 2, 0);
     sm.castShadow = false;
     const bulb = new THREE.MeshStandardMaterial({ color: '#FFF4E0', emissive: 0xffd9a0, emissiveIntensity: 0 }); bulb.userData.kind = shade.userData.kind; glows.add(bulb);
     mesh(g, new THREE.SphereGeometry(3, 12, 8), bulb, 0, h - shH * .55, 0).castShadow = false;
-    addLight(g, table ? 'table' : 'lamp', 0xffdcb4, 0, h - shH * .55, 0, !table);
+    addLight(g, kindL, 0xffdcb4, 0, h - shH * .55, 0, !table);
   },
   plant(g, w, d, h, c, c2, it) { // look: pot = pot diameter, potc = pot colour
     const L = it.look || {}, pr = L.pot ? L.pot / 2 : Math.min(w * .32, 13), ph = L.pot ? Math.min(L.pot * .9, h * .3) : Math.min(28, h * .32), pot = M('ceramic', L.potc || it.potc || '#D9D2C7');
@@ -2029,9 +2045,8 @@ const B = {
   },
   tv(g, w, d, h, c) {
     box(g, w, h, 2.5, 0, 0, d / 2 - 1.25, M('plastic', c), .4); box(g, w * .3, h * .5, d - 2.5, 0, h * .25, -1.25, BLACKMETAL, .5);
-    const scr = new THREE.MeshPhysicalMaterial({ color: '#0B0E12', emissive: 0x6f8fd8, emissiveIntensity: 0, roughness: .08 }); screens.add(scr);
+    const scr = new THREE.MeshPhysicalMaterial({ color: '#0B0E12', roughness: .08 });
     box(g, w - 1.6, h - 1.6, .3, 0, .8, d / 2, scr, 0);
-    addLight(g, 'tv', 0x9fb8ff, 0, h / 2, d / 2 + 25);
   },
   // rugs. look.pile: flat | short | shag; stripes = TIPHEDE pinstripes (color2)
   rug(g, w, d, h, c, c2, it) {
@@ -2224,6 +2239,7 @@ let pt = null, ptLib = null, saveNext = false;
 const target = () => MOODS[mood].sun > 1 ? 200 : 500; // lamp light reaches the room by bouncing, which needs more samples
 async function photo(on) {
   $('#photoBtn').setAttribute('aria-pressed', on); photoUi.hidden = !on;
+  ctl.enableDamping = !on; // damping nudges the camera by tiny steps for minutes at path-tracer frame rates, and each nudge restarts the render
   skyPlane.visible = !on; // the path tracer sees the sky as the environment, which it samples well
   if (!on) { if (pt) { pt.tracer.dispose(); pt.dq.dispose(); pt = null; } for (const m of photoSwap) Object.assign(m, m.userData.normal || {}), m.needsUpdate = true; scene.environment = roomEnv; scene.backgroundIntensity = 1; setMood(); return; }
   photoMsg.textContent = 'Loading the path tracer…';
@@ -2233,6 +2249,13 @@ async function photo(on) {
   const tracer = new ptLib.WebGLPathTracer(renderer);
   Object.assign(tracer, { bounces: 4, filterGlossyFactor: 1, minSamples: 2, renderDelay: 0, fadeDuration: 0, dynamicLowRes: true, renderScale: Math.min(1, 1200 / host.clientWidth) / renderer.getPixelRatio() });
   tracer.tiles.set(1, 1);
+  // a NaN sample turns its pixel black for good and the blur grows it into a dot; very bright rare samples leave white dots
+  const ptm = tracer._pathTracer.material;
+  ptm.fragmentShader = ptm.fragmentShader.replace('gl_FragColor.a *= opacity;', `
+    if (any(isnan(gl_FragColor.rgb)) || any(isinf(gl_FragColor.rgb))) gl_FragColor.rgb = vec3(0.0);
+    float peak = max(max(gl_FragColor.r, gl_FragColor.g), gl_FragColor.b);
+    if (peak > 8.0) gl_FragColor.rgb *= 8.0 / peak;
+    $&`);
   const dq = new FullScreenQuad(new ptLib.DenoiseMaterial({ blending: THREE.NoBlending }));
   tracer.renderToCanvasCallback = (target, r) => { // edge-aware blur that fades out as samples add up
     const n = tracer.samples; Object.assign(dq.material, { map: target.texture, sigma: 4, kSigma: 1, threshold: .25 / Math.sqrt(n + 1) });
@@ -2244,7 +2267,8 @@ function photoFrame() {
   if (pt.dirty) {
     cutaway(); sel && (sel.visible = false);
     // the sky is only seen through the windows; the window area lights carry the daylight, which the tracer samples far better
-    const m = MOODS[mood]; scene.environment = null; pt.inside = walls.every(g => g.visible); if (pt.inside) scene.background = pt.sky; else bg(); // from outside the room keep the page colour scene.backgroundIntensity = Math.max(1, m.sky * .8);
+    const m = MOODS[mood]; scene.environment = null; pt.inside = walls.every(g => g.visible); if (pt.inside) scene.background = pt.sky; else bg(); // from outside the room keep the page colour
+    scene.backgroundIntensity = Math.max(1, m.sky * .8);
     pt.sky.topColor.setHex(m.skyTop); pt.sky.bottomColor.setHex(m.skyLow); pt.sky.update();
     renderer.toneMappingExposure = m.exp * (m.sun > 1 ? 1 : .4); // bounced lamp light adds up in the path tracer, the raster view has none
     for (const L of winLights) L.intensity = m.win[1] * 1.1;
