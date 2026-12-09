@@ -19,7 +19,7 @@ P = {
   311: (66, 68, 84, '#6C6C6C', '#C9A06D', dict(kind='shell'), 'UDSBJERG, šedá/dub', ''),
   312: (80, 55, 43, '#C9A57A', None, dict(legs='nest'), 'MUNKEBO, Ø55 + Ø45', 'Two tables, 43 and 40 cm high. The small one slides under the big one.'),
   330: (55, 55, 45, '#D2C2AC', None, dict(shape='rect', legs='thick', tt=5), 'LACK, bíle mořený dub', ''),
-  323: (160, 80, 75, '#B88A5A', '#E2C49A', dict(build='desk_trestle', top='lamella'), 'Dubová deska + 2× ARCHITEKT', 'Hornbach oiled oak top 160 × 80 × 2.6 cm on two Bauhaus ARCHITEKT pine trestles (659 Kč each, height 70–98.5 cm): bauhaus.cz/architekt-univerzalni-koza-21780589'),
+  323: (160, 80, 75, '#B88A5A', '#26282B', dict(build='desk_trestle', top='lamella'), 'Dubová deska + 2× DECO', 'Hornbach oiled oak top 160 × 80 × 2.6 cm on two Bauhaus DECO black lacquered pine trestles (559 Kč each, 70 × 41 × 72 cm, fixed height): bauhaus.cz/deco-univerzalni-koza-26708814'),
   # rugs (the planner turns them to match the rug they replace). pile: flat | short | shag
   313: (120, 180, 1, '#CFC4B6', '#2B2A28', dict(pile='flat', stripes=1), 'TIPHEDE, přírodní/černá', ''),
   314: (160, 230, 1, '#4A5444', None, dict(pile='flat'), 'MORUM, tm. zelená', 'Indoor/outdoor flat weave.'),
