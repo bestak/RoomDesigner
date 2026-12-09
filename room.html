@@ -2279,17 +2279,18 @@ const B = {
     L.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), new THREE.Vector3(...dir));
     L.userData = { kind: 'led', gain: 600 }; g.add(L); lights.add(L); setMood();
   },
-  // polished top on two trestles. look.top = lamella: glued oak strips. ARCHITEKT: A-legs, a beam and a raised bar, slatted shelf
+  // polished top on two trestles. look.top = lamella: glued oak strips. Bauhaus DECO sawhorse, 70 × 41 × 72 cm: capped beam on two A-legs, low crossbars, a stretcher
   desk_trestle(g, w, d, h, c, c2, it) {
     box(g, w, 2.6, d, 0, h - 2.6, 0, it.look?.top === 'lamella' ? M('lamella', c) : W(c, { polish: 1 }), .8);
-    const pine = W(c2), top = h - 2.6, beam = top - 6;
+    const pine = W(c2), top = h - 2.6, bar = 14;
     for (const tx of [-(w / 2 - 30), w / 2 - 30]) {
-      box(g, 5, 4, 70, tx, top - 4, 0, pine, .4); // raised bar the top rests on
-      for (const sz of [-1, 1]) box(g, 3, beam - top + 4 + 6, 3, tx, beam, sz * 30, pine, .3);
-      box(g, 7, 6, 64, tx, beam - 6, 0, pine, .5); // beam
-      for (const sz of [-1, 1]) for (const sx of [-1, 1]) strut(g, [tx + sx * 3, beam - 4, sz * 29], [tx + sx * 19, 0, sz * 33], 4.4, pine);
-      for (const sx of [-1, 1]) strut(g, [tx + sx * 16, 14, -31], [tx + sx * 16, 14, 31], 3, pine);
-      for (let z = -26; z <= 26; z += 6.5) box(g, 32, 1.4, 4.5, tx, 15.5, z, pine, .3); // slatted shelf
+      box(g, 6, 2, 70, tx, top - 2, 0, pine, .3); // cap
+      box(g, 4, 7, 70, tx, top - 9, 0, pine, .3); // beam
+      for (const sz of [-1, 1]) {
+        for (const sx of [-1, 1]) strut(g, [tx + sx * 3.5, top - 2, sz * 30], [tx + sx * 18.5, 0, sz * 30], 4, pine);
+        box(g, 36, 4, 2.5, tx, bar - 2, sz * 33, pine, .3); // crossbar
+      }
+      box(g, 3, 4, 62, tx, bar - 1, 0, pine, .3); // stretcher
     }
     desk_props(g, w, d, h);
   },
