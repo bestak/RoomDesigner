@@ -23,6 +23,7 @@ Every push to `main` publishes the planner to GitHub Pages (`.github/workflows/p
   - A 60 cm walking path from the door to every piece you use.
   - Feng shui: the bed and the main desk placed so you can see who's coming.
   - Lighting: every place you use is lit without the ceiling light.
+- **Wall fixings:** below the plan, a drawing of each wall that gets drilled, as seen from inside the room. It shows every hole for the wardrobe, chest, KALLAX and TV mount, with its distance from the corner and its height. A see-through 3D view shows only those pieces, and a table lists the hardware and the manual step for each one. Each view saves as a PNG, and *Print / PDF* prints just this section, to send to the landlord. It follows the current layout. IKEA's manuals give no hole distances, so the holes are worked out from the furniture size (±2 cm). Mark them through the bracket before drilling.
 - **Layouts:** ready-made suggestions plus your own, saved in the browser. *W1 · VILHATTEN + ANKARUDDEN* shows the shopping list in place. Use Export / import to move them between browsers or back them up as JSON.
 - **Real products:** only the pieces on the shopping list (IKEA, JYSK, Hornbach, Bauhaus, Breno, Bonami). Select a piece and switch it between its generic form and a real product. A product brings its real size, colours and a 3D model made to look like its photo, and the checks run on the new size. A bed also picks its bedding. The shopping list adds up the price of everything you've picked.
 

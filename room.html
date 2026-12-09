@@ -74,7 +74,9 @@ select,input,textarea{background:var(--panel);border:1px solid var(--line);borde
 #view3d canvas{display:block;width:100%;height:100%}
 #no3d{padding:16px;color:var(--muted)}
 #photoUi{position:absolute;left:8px;bottom:8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:rgba(20,22,21,.72);color:#fff;padding:6px 8px;border-radius:8px;font-size:13px}
-#photoUi[hidden]{display:none}
+#photoUi[hidden],#walkUi[hidden]{display:none}
+#walkUi{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:rgba(20,22,21,.72);color:#fff;padding:6px 10px;border-radius:8px;font-size:13px;pointer-events:none}
+#view3d.walking::after{content:'';position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,255,255,.8);box-shadow:0 0 0 1px rgba(0,0,0,.4)}
 #photoUi button{color:#1E2522;background:#fff}
 
 .side{display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto}
@@ -152,6 +154,26 @@ select,input,textarea{background:var(--panel);border:1px solid var(--line);borde
 body.focus3d .work{grid-template-columns:minmax(0,1fr);height:calc(100% - 64px)}
 body.focus3d .work > .pane:first-child, body.focus3d .side{display:none}
 body.focus3d .pane{height:auto}
+/* wall fixings: drawings for the landlord, always black on white so they print and export the same */
+#fixings{margin-top:12px;height:auto}
+body.focus3d #fixings{display:none}
+.fix-views{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:12px}
+#fix3dFig{width:min(100%,520px)}
+.fix-views figure{margin:0;display:flex;flex-direction:column;gap:6px;min-width:0}
+.fix-views figcaption{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.fix-views svg,#fix3d{background:#fff;border:1px solid var(--line);border-radius:6px;width:100%;display:block}
+#fix3d{aspect-ratio:2/1;max-height:70vh;position:relative;color:#555;font-size:12px}
+#fix3d canvas{width:100%!important;height:100%!important;display:block}
+#fix3d p{margin:0;padding:12px}
+.fix-table{padding:0 12px 12px;overflow-x:auto}
+.fix-table table{border-collapse:collapse;width:100%;font-size:12px}
+.fix-table th,.fix-table td{border-top:1px solid var(--line);padding:5px 6px;text-align:left;vertical-align:top}
+.fix-table th{color:var(--muted);font-weight:600}
+.fix-table .bad{color:var(--err);font-weight:600}
+@media print{
+  body{padding:0;height:auto} body > :not(#fixings){display:none!important}
+  #fixings{border:0} #fixings button,.fix-views figure.empty{display:none} .fix-views figure{break-inside:avoid}
+}
 @media (max-width:1100px){
   .work{grid-template-columns:minmax(0,1fr) minmax(0,1fr);height:auto}
   .pane{height:75vh}
@@ -215,11 +237,13 @@ body.focus3d .pane{height:auto}
         <button data-cam="top">Top</button>
         <span class="seg" role="group" aria-label="Light"><button data-mood="day">Day</button><button data-mood="evening">Evening</button><button data-mood="night">Night</button><button data-mood="main" title="Ceiling light on, for cleaning">Main light</button></span>
         <button id="photoBtn" aria-pressed="false" title="Render a photo-like still of this view (takes about half a minute)">Photo</button>
+        <button id="walkBtn" title="Walk the room in full screen: WASD to move, mouse to look, E to sit">Walk</button>
         <button id="arBtn" hidden title="Walk around the room with the furniture in place (Chrome on Android)">AR</button>
         <button id="focusBtn" aria-pressed="false" title="Show only the 3D view (Esc to go back)">Expand</button>
       </div>
     </div>
     <div id="view3d"><p id="no3d">Loading the 3D view. It needs an internet connection; the plan and checks work without it.</p>
+      <div id="walkUi" hidden>WASD move · mouse look · Shift run · E sit / stand · Esc exit <span id="walkMsg"></span></div>
       <div id="photoUi" hidden><span id="photoMsg"></span><button id="photoSave">Save PNG</button><button id="photoClose">Close</button></div></div>
   </section>
 
@@ -251,6 +275,18 @@ body.focus3d .pane{height:auto}
   </aside>
 </main>
 
+<section class="pane" id="fixings" lang="cs">
+  <div class="pane-head">
+    <h2>Kotvení nábytku do zdi · místa vrtání</h2>
+    <div class="tools"><button id="fixPrint" title="Print this section, or save it as PDF from the print dialog">Tisk / PDF</button></div>
+  </div>
+  <div class="fix-views" id="fixViews">
+    <figure id="fix3dFig"><figcaption><span>3D · pouze kotvený nábytek</span><button data-png="3d">Uložit PNG</button></figcaption>
+      <div id="fix3d"><p>3D pohled potřebuje připojení k internetu.</p></div></figure>
+  </div>
+  <div class="fix-table" id="fixTable"></div>
+</section>
+
 <script src="products.js"></script>
 <script id="core">
 // ---- room + furniture model (no DOM) ----
@@ -259,6 +295,7 @@ const ROOM = { w: 356, d: 565, h: 287 };
 const DOOR = { x0: 113, x1: 243, swing: 65 };           // entrance, double door, opens inward
 const EDOOR = { y0: 217, y1: 347 };                      // east door, to be blocked by the wardrobe
 const WINDOWS = [[69, 167], [188, 286]];                 // on the window wall
+const HEATER = { y0: 175.5, y1: 375.5, z0: 156, z1: 236, d: 6 }; // on the piano wall, measured gaps 177 / 191 trimmed to fit the 565 wall
 const CURTAIN = { x: 177.5, y: 557.5, w: 257, d: 15, rot: 0 }; // window span + 20 each side, 15 cm deep
 const CURTAIN_STYLES = { sheer: 'Sheer panels', linen: 'Linen drapes, floor length', double: 'Sheer + linen drapes', roman: 'Roman blinds', roller: 'Roller blinds', none: 'None' };
 const DRAPES = ['sheer', 'linen', 'double']; // these hang in front of the wall and need the strip free; blinds sit in the window
@@ -899,12 +936,25 @@ function fengShui(items, add, grid) {
   }
 }
 
+const toLocal = (o, px, py) => { const t = o.rot * Math.PI / 180, dx = px - o.x, dy = py - o.y; return [dx * Math.cos(t) + dy * Math.sin(t), -dx * Math.sin(t) + dy * Math.cos(t)]; };
+const distTo = (o, px, py) => { const [lx, ly] = toLocal(o, px, py); return Math.hypot(Math.max(Math.abs(lx) - o.w / 2, 0), Math.max(Math.abs(ly) - o.d / 2, 0)); };
+// Walk mode in 3D: a person of radius r at (x, y) cm must stay in the room and off anything standing on the floor.
+const WALK_R = 20;
+const walkFree = (items, x, y) => x > WALK_R && x < ROOM.w - WALK_R && y > WALK_R && y < ROOM.d - WALK_R
+  && items.every(o => T[o.type].rug || T[o.type].light || T[o.type].fixed || (o.z || 0) > 150 || distTo(o, x, y) >= WALK_R);
+const SEATS = { chair: 46, office: 48, bench: 48, armchair: 42, bedbench: 45, bed: 45 }; // seat height in cm
+function seatNear(items, x, y, reach = 60) { // the closest seat within reach; a bed seats you on the spot nearest you
+  const o = items.filter(i => SEATS[i.type] && distTo(i, x, y) < reach).sort((a, b) => distTo(a, x, y) - distTo(b, x, y))[0];
+  if (!o) return null;
+  if (o.type !== 'bed') return { x: o.x, y: o.y, z: SEATS[o.type], it: o };
+  const [lx, ly] = toLocal(o, x, y), cl = (v, h) => Math.max(-h, Math.min(h, v)), t = o.rot * Math.PI / 180;
+  const ux = cl(lx, o.w / 2 - 25), uy = cl(ly, o.d / 2 - 25);
+  return { x: o.x + ux * Math.cos(t) - uy * Math.sin(t), y: o.y + ux * Math.sin(t) + uy * Math.cos(t), z: SEATS.bed, it: o };
+}
 // flood fill on a 5 cm grid: can a 60 cm wide person walk from the door to each piece?
 function walkGrid(items) {
   const S = 5, nx = Math.ceil(ROOM.w / S), ny = Math.ceil(ROOM.d / S), R = 30;
   const obs = items.filter(i => !T[i.type].rug && !T[i.type].chair && !(i.z > 0));
-  const local = (o, px, py) => { const t = o.rot * Math.PI / 180, dx = px - o.x, dy = py - o.y; return [dx * Math.cos(t) + dy * Math.sin(t), -dx * Math.sin(t) + dy * Math.cos(t)]; };
-  const distTo = (o, px, py) => { const [lx, ly] = local(o, px, py); return Math.hypot(Math.max(Math.abs(lx) - o.w / 2, 0), Math.max(Math.abs(ly) - o.d / 2, 0)); };
   const D = new Float32Array(nx * ny);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const px = (i + .5) * S, py = (j + .5) * S;
@@ -1001,6 +1051,73 @@ function power(all, sockets) {
   const uses = {}; for (const r of runs) { const k = r.parent ?? 's' + r.sock; uses[k] = (uses[k] || 0) + 1; }
   const splits = Object.entries(uses).filter(([k, v]) => k[0] === 's' ? v > 1 : v >= 1).length;
   return { plugs, runs, pieces, climbs, cable, channel, splits, over: runs.filter(r => r.over).length };
+}
+
+// ---- wall fixings for the landlord: where the tall pieces and the TV mount get screwed to the wall ----
+// Each wall is seen from inside the room: u = cm from its left corner, z = cm above the floor. at(u) gives the plan point.
+const DOOR_TOP = 221, FRAME = 7; // door opening height (as in 3D) and the frame trim width beside it
+const WALLS = {
+  west: { name: 'Východní stěna (s topením)', len: ROOM.d, u: (x, y) => ROOM.d - y, at: (u) => [0, ROOM.d - u], ends: ['stěna s okny', 'stěna se vstupem'], holes: [[ROOM.d - HEATER.y1, ROOM.d - HEATER.y0, HEATER.z0, HEATER.z1, 'Topení']] },
+  east: { name: 'Západní stěna (s bočními dveřmi)', len: ROOM.d, u: (x, y) => y, at: (u) => [ROOM.w, u], ends: ['stěna se vstupem', 'stěna s okny'], holes: [[EDOOR.y0, EDOOR.y1, 0, DOOR_TOP, 'Boční dveře (zůstanou zavřené)']] },
+  door: { name: 'Stěna se vstupem', len: ROOM.w, u: (x) => x, at: (u) => [u, 0], ends: ['východní stěna', 'západní stěna'], holes: [[DOOR.x0, DOOR.x1, 0, DOOR_TOP, 'Vstupní dveře']] },
+  window: { name: 'Stěna s okny', len: ROOM.w, u: (x) => ROOM.w - x, at: (u) => [ROOM.w - u, ROOM.d], ends: ['západní stěna', 'východní stěna'], holes: WINDOWS.map(([a, b]) => [ROOM.w - b, ROOM.w - a, 100, 228, 'Okno']) },
+};
+const BACK = ['door', 'east', 'window', 'west']; // the wall a piece's back faces at rot 0, 90, 180, 270
+const SRC = {
+  wardrobe: 'IKEA manual AA-2391353-6, step 28',
+  dresser: 'IKEA manual AA-2616084-2, steps 26–31',
+  kallax: 'IKEA manual AA-2703514-1',
+  tv: 'Alza dimension drawing of the AlzaErgo T110B',
+};
+const CZ = { wardrobe: 'Šatní skříň', dresser: 'Komoda', kallax: 'Regál KALLAX', tv: 'Držák televize' };
+const DRILL8 = 'Vrták Ø 8 mm, hloubka 70 mm.'
+function fixings(list) {
+  const out = [];
+  for (const it of list) {
+    const k = it.type === 'kallax5' ? 'kallax' : it.type;
+    if (!SRC[k]) continue;
+    const b = aabb(it), touch = { west: b.x0 < 3, east: b.x1 > ROOM.w - 3, door: b.y0 < 3, window: b.y1 > ROOM.d - 3 };
+    const back = BACK[Math.round((((it.rot % 360) + 360) % 360) / 90) % 4], wall = touch[back] ? back : Object.keys(touch).find(w => touch[w]);
+    if (!wall) continue;
+    const W = WALLS[wall], e = [W.u(b.x0, b.y0), W.u(b.x1, b.y1)], u0 = Math.min(...e), u1 = Math.max(...e), z0 = it.z || 0, top = z0 + it.h;
+    const f = { it, name: CZ[k], wall, u0, u1, z0, z1: top, src: SRC[k] };
+    const ends = (inset, z) => [[u0 + inset, z], [u1 - inset, z]];
+    if (k === 'tv') { // plate centred on the TV; hole spacing measured off the drawing (255 × 102 mm plate)
+      const c = (u0 + u1) / 2, m = z0 + it.h / 2;
+      f.pts = [[c - 12.3, m + 4.55], [c + 12.3, m + 4.55], [c - 12.3, m - 4.55], [c + 12.3, m - 4.55]];
+      f.plate = [c - 12.75, c + 12.75, m - 5.1, m + 5.1];
+      f.hw = 'Vrták Ø 10 mm, hloubka 60 mm. Hmoždinky a vruty jsou v balení.';
+    } else if (k === 'wardrobe' && wall === 'east' && u0 < EDOOR.y1 && u1 > EDOOR.y0) {
+      // its back is on the door leaf, so a batten spans the door and the wardrobe screws into the batten, not the door
+      const z = top - 6, a = EDOOR.y0 - FRAME - 5, c = EDOOR.y1 + FRAME + 5;
+      f.pts = [[a, z], [c, z]];
+      f.batten = [a - 5, c + 5, z - 2.5, z + 2.5];
+      f.hw = DRILL8 + ' Skříň stojí před bočními dveřmi: do zdi vedle zárubně se přišroubuje dřevěná lať (cca 3 × 5 cm), skříň se pak připevní k lati. Do dveří ani zárubně se nevrtá.';
+    } else if (k === 'kallax' && !touch[back]) { // side panel on the wall: brackets on the top panel, leg on the wall
+      f.pts = ends(8, top - 2.5);
+      f.hw = DRILL8 + ' Hmoždinky do zdi nejsou v balení.';
+      f.src += ', steps 20–23';
+    } else {
+      const [inset, drop] = { wardrobe: [5, 5], dresser: [5, 4], kallax: [6, 6] }[k];
+      f.pts = ends(inset, top - drop);
+      f.hw = DRILL8 + (k === 'kallax' ? ' Hmoždinky do zdi nejsou v balení.' : ' Hmoždinky a vruty jsou v balení.');
+      if (k === 'kallax') f.src += ', steps 21–24';
+    }
+    out.push(f);
+  }
+  const order = Object.keys(WALLS);
+  out.sort((a, b) => order.indexOf(a.wall) - order.indexOf(b.wall) || a.u0 - b.u0);
+  let n = 0;
+  const hole = (w, u, z) => WALLS[w].holes.find(([a, b, z0, z1]) => u > a - FRAME && u < b + FRAME && z > z0 && z < z1 + FRAME);
+  for (const f of out) f.pts = f.pts.map(([u, z]) => {
+    const h = hole(f.wall, u, z), p = { n: ++n, z: Math.round(z * 10) / 10, on: h?.[4].toLowerCase() };
+    if (h) { // slide the bracket along the piece until it clears the frame
+      const v = [h[0] - FRAME - 3, h[1] + FRAME + 3].filter(v => v > f.u0 + 2 && v < f.u1 - 2).sort((a, b) => Math.abs(a - u) - Math.abs(b - u))[0];
+      if (v !== undefined) { u = v; p.moved = true; } else p.bad = true;
+    }
+    p.u = Math.round(u * 10) / 10; return p;
+  });
+  return out;
 }
 </script>
 
@@ -1152,6 +1269,8 @@ function drawStatic() {
   const t2 = el('text', { x: ROOM.w + 16, y: (EDOOR.y0 + EDOOR.y1) / 2, class: 'p-note', 'text-anchor': 'middle', transform: `rotate(90 ${ROOM.w + 16} ${(EDOOR.y0 + EDOOR.y1) / 2})` }, g); t2.textContent = 'blocked door';
   // windows + curtain zone
   for (const [a, b] of WINDOWS) el('rect', { x: a, y: ROOM.d - 3, width: b - a, height: 8, class: 'p-win' }, g);
+  el('rect', { x: 0, y: HEATER.y0, width: HEATER.d, height: HEATER.y1 - HEATER.y0, class: 'p-blocked' }, g);
+  const t4 = el('text', { x: 12, y: (HEATER.y0 + HEATER.y1) / 2, class: 'p-note', 'text-anchor': 'middle', transform: `rotate(-90 12 ${(HEATER.y0 + HEATER.y1) / 2})` }, g); t4.textContent = `heater ${HEATER.z0}–${HEATER.z1} cm up`;
   const t3 = el('text', { x: CURTAIN.x, y: ROOM.d + 20, class: 'p-note', 'text-anchor': 'middle' }, g); t3.textContent = 'windows 2 × 98 · click the strip to change the curtains';
   // overall dims
   const d1 = el('text', { x: -18, y: ROOM.d / 2, class: 'p-dim', 'text-anchor': 'middle', transform: `rotate(-90 -18 ${ROOM.d / 2})` }, g); d1.textContent = '565';
@@ -1480,9 +1599,102 @@ document.addEventListener('keydown', (e) => {
 let three = { sync() {}, cables() {} };
 
 // ---------- glue ----------
+// ---------- wall fixings: one elevation drawing per wall that gets drilled, plus the table ----------
+const today = () => new Date().toISOString().slice(0, 10);
+function pngDownload(src, name) {
+  const a = document.createElement('a'); a.download = name; a.href = src; a.click();
+}
+function svgPng(s, name) { // the drawings use attributes only, so the serialized SVG renders on its own
+  const vb = s.viewBox.baseVal, k = 4, c = document.createElement('canvas'), img = new Image();
+  c.width = vb.width * k; c.height = vb.height * k;
+  img.onload = () => { const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height); pngDownload(c.toDataURL('image/png'), name); };
+  const copy = s.cloneNode(true); copy.setAttribute('width', c.width); copy.setAttribute('height', c.height); // rasterise at full size, not 300 × 150
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(copy));
+}
+const RED = '#C8102E', fmt = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
+function elevation(key, list) {
+  const W = WALLS[key], H = ROOM.h, L = 52, T = 36, w = W.len + L + 24, h = H + T + 112, Y = (z) => H - z;
+  const s = el('svg', { viewBox: `0 0 ${w} ${h}`, 'font-family': 'Helvetica, Arial, sans-serif', 'aria-label': `${W.name}, místa vrtání` });
+  el('rect', { width: w, height: h, fill: '#fff' }, s);
+  const defs = el('defs', {}, s), pat = el('pattern', { id: 'fh-' + key, width: 4, height: 4, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, defs);
+  el('line', { x1: 0, y1: 0, x2: 0, y2: 4, stroke: '#000', 'stroke-width': .5 }, pat);
+  const g = el('g', { transform: `translate(${L} ${T})` }, s);
+  const text = (x, y, t, a = {}) => { const e = el('text', { x, y, 'font-size': 8.5, fill: '#111', ...a }, g); e.textContent = t; return e; };
+  const line = (x1, y1, x2, y2, a = {}) => el('line', { x1, y1, x2, y2, stroke: '#111', 'stroke-width': .4, ...a }, g);
+  const box = (u0, u1, z0, z1, a = {}) => el('rect', { x: u0, y: Y(z1), width: u1 - u0, height: z1 - z0, fill: 'none', stroke: '#111', 'stroke-width': .5, ...a }, g);
+  text(0, -20, W.name.toUpperCase() + ' · pohled z místnosti', { 'font-size': 12, 'font-weight': 700 });
+  text(0, -7, `levý roh: ${W.ends[0]} · pravý roh: ${W.ends[1]}`, { 'font-size': 8, fill: '#555' });
+  box(0, W.len, 0, H, { 'stroke-width': 1.2 });
+  el('rect', { x: -6, y: H, width: W.len + 12, height: 5, fill: `url(#fh-${key})`, stroke: 'none' }, g);
+  line(-6, H, W.len + 6, H, { 'stroke-width': 1.2 });
+  for (const [u0, u1, z0, z1, name] of W.holes) {
+    box(u0 - FRAME, u1 + FRAME, z0, z1 + FRAME, { stroke: '#777', 'stroke-dasharray': '2 1.5' });
+    box(u0, u1, z0, z1, { fill: '#F2F2F2', 'stroke-width': .7 });
+    if (name === 'Topení') for (let u = u0 + 5; u < u1; u += 5) line(u, Y(z1 - 3), u, Y(z0 + 3), { stroke: '#BBB', 'stroke-width': .3 });
+    else { line(u0, Y(z0), (u0 + u1) / 2, Y(z1), { stroke: '#999' }); line(u1, Y(z0), (u0 + u1) / 2, Y(z1), { stroke: '#999' }); }
+    text((u0 + u1) / 2, Y(z1) + 10, name, { 'text-anchor': 'middle', fill: '#555' });
+  }
+  for (const f of list) {
+    box(f.u0, f.u1, f.z0, f.z1, { 'stroke-dasharray': '4 2', stroke: '#444' });
+    text((f.u0 + f.u1) / 2, f.z0 > 0 ? Y(f.z0) + 10 : Y(f.z0) - 5, f.name, { 'text-anchor': 'middle', 'font-size': 8, fill: '#444' });
+    if (f.plate) box(f.plate[0], f.plate[1], f.plate[2], f.plate[3], { 'stroke-width': .7 });
+    if (f.batten) box(f.batten[0], f.batten[1], f.batten[2], f.batten[3], { fill: `url(#fh-${key})`, 'stroke-width': .7 });
+  }
+  const us = new Set(), zs = new Set();
+  for (const f of list) for (const p of f.pts) {
+    const x = p.u, y = Y(p.z);
+    line(x, y, x, H + 14, { stroke: '#888', 'stroke-width': .25, 'stroke-dasharray': '1 1' });
+    line(-14, y, x, y, { stroke: '#888', 'stroke-width': .25, 'stroke-dasharray': '1 1' });
+    el('circle', { cx: x, cy: y, r: 2.4, fill: '#fff', stroke: p.bad ? '#E07000' : RED, 'stroke-width': .8 }, g);
+    line(x - 4, y, x + 4, y, { stroke: RED, 'stroke-width': .5 }); line(x, y - 4, x, y + 4, { stroke: RED, 'stroke-width': .5 });
+    const under = f.pts.some(q => Math.abs(q.u - p.u) < 1 && q.z > p.z && q.z - p.z < 15); // another hole just above: number goes below
+    text(x + 3.5, under ? y + 11 : y - 4, p.n, { 'font-size': 10, 'font-weight': 700, fill: RED });
+    us.add(p.u); zs.add(p.z);
+  }
+  // ordinate dimensions: distances from the left corner along the bottom, heights from the floor on the left
+  line(0, H + 14, W.len, H + 14, { 'stroke-width': .5 });
+  text(0, H + 26, '0', { 'text-anchor': 'middle', 'font-size': 7.5 });
+  const spread = (vs, gap) => { let last = -1e9; return vs.sort((a, b) => a - b).map(v => [v, last = Math.max(v, last + gap)]); }; // labels too close move aside on a leader
+  for (const [u, lx] of spread([...us], 9.5)) {
+    line(u, H + 11, u, H + 17, { 'stroke-width': .6 }); line(u, H + 17, lx, H + 21, { 'stroke-width': .3 });
+    text(lx - 2.6, H + 22, fmt(u), { 'font-size': 7.5, transform: `rotate(90 ${lx - 2.6} ${H + 22})` });
+  }
+  line(-14, 0, -14, H, { 'stroke-width': .5 });
+  for (const [z, lz] of spread([...zs], 9)) {
+    line(-17, Y(z), -11, Y(z), { 'stroke-width': .6 }); line(-17, Y(z), -20, Y(lz), { 'stroke-width': .3 });
+    text(-21, Y(lz) + 2.6, fmt(z), { 'text-anchor': 'end', 'font-size': 7.5 });
+  }
+  text(-21, H + 2.6, '0', { 'text-anchor': 'end', 'font-size': 7.5 });
+  text(-L + 8, H / 2, 'výška od podlahy', { 'font-size': 7.5, fill: '#555', transform: `rotate(-90 ${-L + 8} ${H / 2})`, 'text-anchor': 'middle' });
+  // title block
+  const tb = H + 66;
+  line(0, tb - 10, W.len, tb - 10, { 'stroke-width': .5 });
+  text(0, tb, `Rozměry v cm: vzdálenost od levého rohu, výška od podlahy. Červený křížek = otvor, číslo = řádek v tabulce. ${today()}`, { 'font-size': 8 });
+  text(0, tb + 11, 'Přesné místo se označí při montáži přes úchyt nábytku (± 2 cm).', { 'font-size': 7.5, fill: '#444' });
+  return s;
+}
+function renderFix() {
+  const fx = fixings(items), views = $('#fixViews'), fig3d = $('#fix3dFig');
+  views.querySelectorAll('figure.wall').forEach(f => f.remove());
+  for (const key of Object.keys(WALLS)) {
+    const list = fx.filter(f => f.wall === key); if (!list.length && key !== 'west') continue; // west always: it shows the heater
+    const fig = document.createElement('figure'); fig.className = list.length ? 'wall' : 'wall empty';
+    fig.innerHTML = `<figcaption><span>${WALLS[key].name}</span><button>Uložit PNG</button></figcaption>`;
+    const s = elevation(key, list); fig.append(s);
+    fig.querySelector('button').onclick = () => svgPng(s, `fixings-${key}-wall-${today()}.png`);
+    views.insertBefore(fig, fig3d);
+  }
+  const esc = (t) => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const pts = (f) => f.pts.map(p => `<div class="mono${p.bad ? ' bad' : ''}">${p.n}: ${fmt(p.u)} · ${fmt(p.z)}${p.bad ? ` – KOLIZE: ${p.on}` : ''}</div>`).join('');
+  $('#fixTable').innerHTML = fx.length ? `<table><thead><tr><th>Stěna</th><th>Nábytek</th><th>Otvory: č. – od levého rohu · výška (cm)</th><th>Vrtání</th></tr></thead><tbody>${
+    fx.map(f => `<tr><td>${esc(WALLS[f.wall].name)}</td><td>${esc(f.name)}</td><td>${pts(f)}</td><td>${esc(f.hw)}</td></tr>`).join('')
+  }</tbody></table><p class="hint"><small>Celkem ${fx.reduce((t, f) => t + f.pts.length, 0)} otvorů.</small></p>` : '<p class="hint">V tomto rozložení se nic nekotví do zdi.</p>';
+}
+$('#fixPrint').onclick = () => window.print();
+
 function renderAll(save = true) {
   curIssues = issues(items);
-  renderPlan(); renderIssues(); fillEditor(); renderShop();
+  renderPlan(); renderIssues(); fillEditor(); renderShop(); renderFix();
   three.sync(items, selId);
   if (save) persist();
 }
@@ -1494,6 +1706,7 @@ drawStatic(); fillSelect(); renderEditor(); renderAll();
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -1828,6 +2041,9 @@ function door(g, u0, u1, h = 221) { // casing round the opening and two panelled
 { // piano wall (x = 0): inward +x
   const g = wallGroup([1, 0, 0], [0, 0, 0]), inner = new THREE.Group(); g.add(inner); inner.rotation.y = Math.PI / 2; inner.position.set(0, 0, ROOM.d);
   slab(inner, ROOM.d, []); skirting(inner, 0, ROOM.d);
+  const u0 = ROOM.d - HEATER.y1, w = HEATER.y1 - HEATER.y0, hm = M('paint', '#F4F4F2');
+  for (let u = u0 + 2.5; u < u0 + w; u += 5) box(inner, 4, HEATER.z1 - HEATER.z0, HEATER.d - 1, u, HEATER.z0, HEATER.d / 2 + .5, hm, .3);
+  box(inner, w, HEATER.z1 - HEATER.z0 - 4, 1, u0 + w / 2, HEATER.z0 + 2, HEATER.d - .5, hm, .2);
 }
 { // wardrobe wall (x = ROOM.w): inward -x, with the blocked east door
   const g = wallGroup([-1, 0, 0], [ROOM.w, 0, 0]), inner = new THREE.Group(); g.add(inner); inner.rotation.y = -Math.PI / 2; inner.position.set(ROOM.w, 0, 0);
@@ -2179,8 +2395,9 @@ function cables(pw, sockets) {
 const groups = new Map();
 let sel = null;
 function dispose(g) { g.traverse(o => { if (o.isMesh) o.geometry.dispose(); if (o.isLight) lights.delete(o); }); }
+let synced = [];
 function sync(list, selectedId) {
-  const seen = new Set();
+  const seen = new Set(); synced = list;
   for (const it of list) {
     seen.add(it.id);
     const key = [it.type, it.w, it.d, it.h, it.color, it.color2, it.style, it.aim, it.pick, it.bedding, it.potc, it.chess].join('|');
@@ -2199,7 +2416,60 @@ function sync(list, selectedId) {
   const sg = groups.get(selectedId);
   if (sg) { sel = new THREE.BoxHelper(sg, 0x2f9f94); scene.add(sel); }
   if (pt) pt.dirty = true;
+  fixSync(list);
 }
+
+// ---------- wall fixings: see-through 3D of the pieces that get fixed, with the drill points on the walls ----------
+const fixHost = $('#fix3d'); fixHost.textContent = '';
+const fixR = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); // keeps the frame for Save PNG and printing
+fixR.setPixelRatio(Math.min(devicePixelRatio, 2)); fixHost.append(fixR.domElement);
+const fixScene = new THREE.Scene(); fixScene.background = new THREE.Color('#FFFFFF');
+const fixWorld = new THREE.Group(); fixWorld.scale.setScalar(.01); fixScene.add(fixWorld);
+const fixCam = new THREE.PerspectiveCamera(50, 2, .05, 60), fixCtl = new OrbitControls(fixCam, fixR.domElement);
+fixCam.position.set(1.78, 3.4, -1.5); fixCtl.target.set(1.78, 1.1, 3.4); fixCtl.update();
+const fixDraw = () => fixR.render(fixScene, fixCam);
+fixCtl.addEventListener('change', fixDraw);
+new ResizeObserver(() => { const w = fixHost.clientWidth, h = fixHost.clientHeight; if (!w || !h) return; fixR.setSize(w, h, false); fixCam.aspect = w / h; fixCam.updateProjectionMatrix(); fixDraw(); }).observe(fixHost);
+const ink = (color, opacity = 1) => new THREE.LineBasicMaterial({ color, transparent: opacity < 1, opacity });
+const onWall = (key, u, z) => { const [x, y] = WALLS[key].at(u); return new THREE.Vector3(x, z, y); };
+const loop = (parent, pts, mat) => parent.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), mat));
+const wallRect = (parent, key, u0, u1, z0, z1, mat) => loop(parent, [onWall(key, u0, z0), onWall(key, u1, z0), onWall(key, u1, z1), onWall(key, u0, z1)], mat);
+{ // the room: edges, doors and windows
+  const room = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(ROOM.w, ROOM.h, ROOM.d)), ink('#8A9096'));
+  room.position.set(ROOM.w / 2, ROOM.h / 2, ROOM.d / 2); fixWorld.add(room);
+  for (const key in WALLS) for (const [u0, u1, z0, z1] of WALLS[key].holes) wallRect(fixWorld, key, u0, u1, z0, z1, ink('#8A9096'));
+}
+const label = (n) => {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  x.fillStyle = '#C8102E'; x.beginPath(); x.arc(32, 32, 30, 0, 7); x.fill();
+  x.fillStyle = '#fff'; x.font = 'bold 34px Helvetica, Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(n, 32, 34);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false })); sp.scale.setScalar(20); sp.renderOrder = 2; return sp;
+};
+let fixG = null;
+function fixSync(list) {
+  if (fixG) { fixWorld.remove(fixG); fixG.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); }); }
+  fixG = new THREE.Group(); fixWorld.add(fixG);
+  const fx = fixings(list);
+  for (const key of new Set(fx.map(f => f.wall))) { // a faint fill on each wall that gets drilled
+    const W = WALLS[key], q = [onWall(key, 0, 0), onWall(key, W.len, 0), onWall(key, W.len, ROOM.h), onWall(key, 0, ROOM.h)];
+    const geo = new THREE.BufferGeometry().setFromPoints([q[0], q[1], q[2], q[0], q[2], q[3]]);
+    fixG.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#E8C9C9', transparent: true, opacity: .18, side: THREE.DoubleSide, depthWrite: false })));
+  }
+  for (const f of fx) {
+    const it = f.it, g = new THREE.Group(), geo = new THREE.BoxGeometry(it.w, it.h, it.d);
+    g.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), ink('#1E2522')));
+    g.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#B89A6E', transparent: true, opacity: .14, depthWrite: false })));
+    g.position.set(it.x, (it.z || 0) + it.h / 2, it.y); g.rotation.y = -it.rot * Math.PI / 180; fixG.add(g);
+    for (const r of [f.plate, f.batten]) if (r) wallRect(fixG, f.wall, r[0], r[1], r[2], r[3], ink('#1E2522'));
+    for (const p of f.pts) {
+      const at = onWall(f.wall, p.u, p.z), dot = new THREE.Mesh(new THREE.SphereGeometry(2.2, 12, 8), new THREE.MeshBasicMaterial({ color: p.bad ? '#E07000' : '#C8102E' }));
+      dot.position.copy(at); fixG.add(dot);
+      const l = label(p.n); l.position.copy(at).add(new THREE.Vector3(ROOM.w / 2 - at.x, 0, ROOM.d / 2 - at.z).setLength(9)).add(new THREE.Vector3(0, 8, 0)); fixG.add(l);
+    }
+  }
+  fixDraw();
+}
+document.querySelector('[data-png="3d"]').onclick = () => { fixDraw(); pngDownload(fixR.domElement.toDataURL('image/png'), `fixings-3d-${today()}.png`); };
 
 // ---------- camera, views, moods ----------
 const VIEWS = { // [camera, target] in cm
@@ -2344,11 +2614,60 @@ function arFrame(frame) {
   if (hit) reticle.position.copy(hit);
 }
 
+// ---------- Walk: first-person, full screen, pointer lock ----------
+const walkCtl = new PointerLockControls(cam, renderer.domElement), keys = new Set(), clock = new THREE.Clock(), EYE = 160;
+let walk = null; // { stand: {x, y}, seat, keep: [cam pos, orbit target] } while walking
+walkCtl.disconnect(); // only listens to the mouse while walking
+const walkMsg = $('#walkMsg');
+$('#walkBtn').onclick = () => {
+  if (pt) photo(false);
+  walk = { stand: { x: 178, y: 40 }, seat: null, keep: [cam.position.clone(), ctl.target.clone()] };
+  ctl.enabled = false; walkCtl.connect(renderer.domElement);
+  cam.position.set(1.78, EYE / 100, .4); cam.lookAt(1.78, 1.3, 3);
+  host.classList.add('walking'); $('#walkUi').hidden = false; walkMsg.textContent = '';
+  host.requestFullscreen?.().catch(() => {}); walkCtl.lock();
+};
+function walkEnd() {
+  if (!walk) return;
+  cam.position.copy(walk.keep[0]); ctl.target.copy(walk.keep[1]); walk = null; keys.clear();
+  walkCtl.disconnect(); ctl.enabled = true; ctl.update();
+  host.classList.remove('walking'); $('#walkUi').hidden = true;
+  if (document.fullscreenElement) document.exitFullscreen();
+}
+walkCtl.addEventListener('unlock', walkEnd);
+renderer.domElement.addEventListener('click', () => { if (walk && !walkCtl.isLocked) walkCtl.lock(); });
+addEventListener('keydown', (e) => {
+  if (!walk) return;
+  e.stopImmediatePropagation(); // the plan editor uses the same keys to move and turn the selected piece
+  if (e.code === 'Escape') walkEnd(); // only reaches here when the pointer lock failed
+  else if (e.code === 'KeyE' && !e.repeat) {
+    walk.seat = walk.seat ? null : seatNear(synced, walk.stand.x, walk.stand.y);
+    walkMsg.textContent = walk.seat ? `· on the ${walk.seat.it.name}` : '';
+  } else keys.add(e.code);
+}, true);
+addEventListener('keyup', (e) => keys.delete(e.code), true);
+function walkFrame(dt) {
+  const k = (c) => keys.has(c) ? 1 : 0, f = k('KeyW') - k('KeyS'), r = k('KeyD') - k('KeyA');
+  if (walk.seat && (f || r)) { walk.seat = null; walkMsg.textContent = ''; } // moving stands you up where you were
+  if (!walk.seat && (f || r)) {
+    const step = (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 300 : 140) * dt / Math.hypot(f, r);
+    const fw = new THREE.Vector3(); cam.getWorldDirection(fw); fw.y = 0; fw.normalize();
+    const dx = (fw.x * f - fw.z * r) * step, dy = (fw.z * f + fw.x * r) * step, p = walk.stand;
+    const ok = (x, y) => walkFree(synced, x, y) || !walkFree(synced, p.x, p.y); // already stuck inside something: let you out
+    if (ok(p.x + dx, p.y)) p.x += dx; // per axis, so you slide along walls and furniture
+    if (ok(p.x, p.y + dy)) p.y += dy;
+  }
+  const at = walk.seat || { ...walk.stand, z: EYE - 75 }, a = 1 - Math.exp(-dt * 10);
+  cam.position.x += (at.x / 100 - cam.position.x) * a; cam.position.z += (at.y / 100 - cam.position.z) * a;
+  cam.position.y += ((at.z + 75) / 100 - cam.position.y) * a;
+}
+
 renderer.setAnimationLoop((t, frame) => {
   if (frame) { arFrame(frame); renderer.render(scene, cam); return; }
-  ctl.update();
+  const dt = Math.min(clock.getDelta(), .1);
+  if (walk) walkFrame(dt); else ctl.update();
   if (pt) { photoFrame(); return; }
-  cutaway(); if (sel) sel.visible = true;
+  cutaway(); if (sel) sel.visible = !walk;
   composer.render();
 });
 three = { sync, cables };

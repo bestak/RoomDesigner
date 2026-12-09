@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Room warm-up – 3D</title>
+<style>
+  body { margin: 0; font: 14px system-ui, sans-serif; background: #111; color: #eee; overflow: hidden; }
+  #ui { position: absolute; top: 0; left: 0; right: 0; padding: 10px 14px; background: #000a; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+  #ui label { display: flex; gap: 6px; align-items: center; }
+  input[type=range] { width: 220px; }
+  button { font: inherit; padding: 3px 12px; }
+  #probes { font-variant-numeric: tabular-nums; }
+  #probes b { color: #7f7; }
+  #legend { position: absolute; bottom: 12px; left: 14px; background: #000a; padding: 8px 10px; }
+  #bar { width: 260px; height: 12px; background: linear-gradient(90deg, #000004, #420a68, #932667, #dd513a, #fca50a, #fcffa4); }
+  .names { position: absolute; bottom: 12px; right: 14px; background: #000a; padding: 8px 10px; line-height: 1.5; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="ui">
+  <button id="play">▶ Play</button>
+  <label>Time <input id="time" type="range" min="0" value="0"><span id="tlabel"></span></label>
+  <label>Hide air below <input id="thr" type="range" min="0" max="100" value="0"><span id="thrlabel"></span></label>
+  <label>Dot size <input id="size" type="range" min="2" max="30" value="10"></label>
+  <span id="probes"></span>
+</div>
+<div id="legend"><div id="bar"></div><div style="display:flex;justify-content:space-between"><span id="lo"></span><span>air °C</span><span id="hi"></span></div></div>
+<div class="names">Drag: rotate · Scroll: zoom · Right-drag: move<br><span style="color:#7f7">■</span> bed, dresser · <span style="color:#0ff">■</span> heater · <span style="color:#4af">■</span> windows · <span style="color:#fd4">■</span> door</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const D = /*DATA*/null;
+const b64 = (s) => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const [nx, ny, nz] = D.n, dx = D.dx, [Lx, Ly, Lz] = D.L, GAP = 1.2;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#15161a');
+const cam = new THREE.PerspectiveCamera(45, 1, 0.05, 100);
+const W = D.layouts.length * Lx + (D.layouts.length - 1) * GAP;
+cam.position.set(W / 2 - 3, 6, -5);
+const ctl = new OrbitControls(cam, renderer.domElement);
+ctl.target.set(W / 2, 1, Ly / 2);
+
+const mat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false,
+  uniforms: { thr: { value: 0 }, size: { value: 10 } },
+  vertexShader: `attribute float t; varying float vt; uniform float size;
+    void main() { vt = t; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
+      gl_PointSize = size * (0.4 + 0.8 * t) / -mv.z * 10.0; }`,
+  fragmentShader: `varying float vt; uniform float thr;
+    vec3 ramp(float x) {
+      vec3 c[6] = vec3[](vec3(0.0,0.0,0.016), vec3(0.259,0.039,0.408), vec3(0.576,0.149,0.404),
+                         vec3(0.867,0.318,0.227), vec3(0.988,0.647,0.039), vec3(0.988,1.0,0.643));
+      float s = clamp(x, 0.0, 1.0) * 5.0; int i = int(min(floor(s), 4.0));
+      return mix(c[i], c[i + 1], s - float(i)); }
+    void main() { if (vt < thr) discard; vec2 p = gl_PointCoord - 0.5; if (dot(p, p) > 0.25) discard;
+      gl_FragColor = vec4(ramp(vt), 0.15 + 0.7 * vt); }`,
+});
+
+const toScene = (x, y, z, ox) => [ox + x, z, y];
+function edges(b, color, ox) {
+  const [x0, x1, y0, y1, z0, z1] = b;
+  const g = new THREE.BoxGeometry(x1 - x0, z1 - z0, y1 - y0);
+  const l = new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({ color }));
+  l.position.set(...toScene((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, ox));
+  scene.add(l);
+}
+
+const rooms = D.layouts.map((L, i) => {
+  const ox = i * (Lx + GAP);
+  const air = b64(L.air), frames = b64(L.frames);
+  const idx = [];
+  for (let k = 0; k < air.length; k++) if (air[k]) idx.push(k);
+  const pos = new Float32Array(idx.length * 3);
+  idx.forEach((k, j) => {
+    const ix = Math.floor(k / (ny * nz)), iy = Math.floor(k / nz) % ny, iz = k % nz;
+    pos.set(toScene((ix + .5) * dx, (iy + .5) * dx, (iz + .5) * dx, ox), j * 3);
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const t = new THREE.BufferAttribute(new Float32Array(idx.length), 1);
+  geo.setAttribute('t', t);
+  scene.add(new THREE.Points(geo, mat));
+  edges([0, Lx, 0, Ly, 0, Lz], '#555', ox);
+  for (const [kind, bs] of Object.entries(L.furn)) for (const b of bs) edges(b, kind === 'bed' || kind === 'dresser' ? '#7f7' : '#888', ox);
+  edges(D.heater, '#0ff', ox);
+  for (const w of D.windows) edges(w, '#4af', ox);
+  edges(D.door, '#fd4', ox);
+  const label = document.createElement('canvas'); label.width = 512; label.height = 96;
+  const c2 = label.getContext('2d'); c2.fillStyle = '#fff'; c2.font = 'bold 64px system-ui'; c2.fillText(L.name, 10, 70);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(label) }));
+  sp.scale.set(2, .375, 1); sp.position.set(ox + Lx / 2, Lz + .5, 0); scene.add(sp);
+  return { L, t, frames, count: idx.length };
+});
+
+const $ = (id) => document.getElementById(id);
+$('time').max = D.frameMinutes.length - 1;
+$('lo').textContent = D.lo.toFixed(1); $('hi').textContent = D.hi.toFixed(1);
+function show(f) {
+  for (const r of rooms) {
+    const off = f * r.count;
+    for (let j = 0; j < r.count; j++) r.t.array[j] = r.frames[off + j] / 255;
+    r.t.needsUpdate = true;
+  }
+  const m = D.frameMinutes[f];
+  $('tlabel').textContent = `${m} min`;
+  $('probes').innerHTML = rooms.map(r => {
+    const s = r.L.series.find(p => p[0] >= m) || r.L.series.at(-1);
+    return `${r.L.name}: bed <b>${s[1].toFixed(2)}</b> °C · dresser <b>${s[2].toFixed(2)}</b> °C` + (s.length > 3 ? ` · nightstand <b>${s[3].toFixed(2)}</b> °C` : '');
+  }).join(' &nbsp;|&nbsp; ');
+}
+$('time').oninput = (e) => show(+e.target.value);
+$('thr').oninput = (e) => { mat.uniforms.thr.value = e.target.value / 100; $('thrlabel').textContent = (D.lo + (D.hi - D.lo) * e.target.value / 100).toFixed(1) + ' °C'; };
+$('size').oninput = (e) => { mat.uniforms.size.value = +e.target.value; };
+$('thr').oninput({ target: $('thr') });
+let playing = null;
+$('play').onclick = () => {
+  if (playing) { clearInterval(playing); playing = null; $('play').textContent = '▶ Play'; return; }
+  $('play').textContent = '❚❚ Pause';
+  playing = setInterval(() => { const s = $('time'); s.value = (+s.value + 1) % (+s.max + 1); show(+s.value); }, 150);
+};
+show(0);
+
+function resize() { renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+renderer.setAnimationLoop(() => { ctl.update(); renderer.render(scene, cam); });
+</script>
+</body>
+</html>
